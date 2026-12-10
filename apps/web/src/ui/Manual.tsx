@@ -48,6 +48,15 @@ export function Manual({ embedded = false, onBack, onClose }: Props) {
     return () => observer.disconnect();
   }, []);
 
+  useEffect(() => {
+    const bar = document.querySelector('.manual-toc');
+    if (!bar || bar.scrollWidth <= bar.clientWidth) return;
+    bar.querySelector<HTMLElement>(`button[data-id="${active}"]`)?.scrollIntoView({
+      inline: 'center',
+      block: 'nearest',
+    });
+  }, [active]);
+
   const jump = (id: string) => {
     setActive(id);
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -104,6 +113,7 @@ export function Manual({ embedded = false, onBack, onClose }: Props) {
             {SECTIONS.map(([id, title], i) => (
               <button
                 key={id}
+                data-id={id}
                 className={active === id ? 'active' : ''}
                 aria-current={active === id ? 'true' : undefined}
                 onClick={() => jump(id)}

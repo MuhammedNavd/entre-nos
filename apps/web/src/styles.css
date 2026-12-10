@@ -1257,7 +1257,7 @@ kbd {
   .join-card .join-foot, .manual-grid.two, .manual-grid.three { grid-template-columns: 1fr; }
   .menu-foot { font-size: 9px; }
   .logo-text b { font-size: 19px; }
-  .manual.embedded { border-radius: 18px; margin: 0 12px 16px; }
+  .manual.embedded { width: auto; border-radius: 18px; margin: 0 12px 16px; }
   .manual-hero { grid-template-columns: 1fr; padding-top: 24px; }
   .manual-crew { transform: scale(0.8); }
   .manual-section { padding: 18px; }
