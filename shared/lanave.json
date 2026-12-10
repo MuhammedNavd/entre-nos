@@ -1,0 +1,110 @@
+{
+  "name": "La Nave",
+  "width": 72,
+  "height": 52,
+  "emergency": { "x": 40.0, "y": 8.6 },
+  "admin": { "x": 61.2, "y": 34.6 },
+  "vitals": { "x": 24.0, "y": 9.2 },
+  "areas": [
+    { "id": "cafeteria", "name": "Cafeteria", "kind": "room", "x": 31, "y": 2, "w": 18, "h": 13 },
+    { "id": "weapons", "name": "Weapons", "kind": "room", "x": 53, "y": 4, "w": 11, "h": 9 },
+    { "id": "navigation", "name": "Navigation", "kind": "room", "x": 4, "y": 4, "w": 11, "h": 9 },
+    { "id": "medbay", "name": "MedBay", "kind": "room", "x": 17, "y": 4, "w": 10, "h": 9 },
+    { "id": "o2", "name": "O2", "kind": "room", "x": 60, "y": 20, "w": 6, "h": 8 },
+    { "id": "shields", "name": "Shields", "kind": "room", "x": 44, "y": 35, "w": 12, "h": 9 },
+    { "id": "communications", "name": "Communications", "kind": "room", "x": 4, "y": 19, "w": 10, "h": 7 },
+    { "id": "storage", "name": "Storage", "kind": "room", "x": 44, "y": 20, "w": 14, "h": 11 },
+    { "id": "admin", "name": "Admin", "kind": "room", "x": 60, "y": 32, "w": 6, "h": 7 },
+    { "id": "electrical", "name": "Electrical", "kind": "room", "x": 29, "y": 26, "w": 12, "h": 10 },
+    { "id": "security", "name": "Security", "kind": "room", "x": 30, "y": 40, "w": 12, "h": 6 },
+    { "id": "reactor", "name": "Reactor", "kind": "room", "x": 4, "y": 31, "w": 10, "h": 10 },
+    { "id": "upper-engine", "name": "Upper Engine", "kind": "room", "x": 17, "y": 19, "w": 8, "h": 7 },
+    { "id": "lower-engine", "name": "Lower Engine", "kind": "room", "x": 17, "y": 36, "w": 8, "h": 8 },
+
+    { "id": "c-nav", "name": "", "kind": "corridor", "x": 14, "y": 7, "w": 3, "h": 4 },
+    { "id": "c-medi", "name": "", "kind": "corridor", "x": 27, "y": 7, "w": 4, "h": 4 },
+    { "id": "c-caf-weap", "name": "", "kind": "corridor", "x": 49, "y": 7, "w": 4, "h": 4 },
+    { "id": "c-nav-comms", "name": "", "kind": "corridor", "x": 7, "y": 13, "w": 4, "h": 6 },
+    { "id": "c-medi-upper", "name": "", "kind": "corridor", "x": 19, "y": 13, "w": 4, "h": 6 },
+    { "id": "c-caf-storage", "name": "", "kind": "corridor", "x": 37, "y": 14, "w": 4, "h": 7 },
+    { "id": "c-caf-elec", "name": "", "kind": "corridor", "x": 33, "y": 14, "w": 3, "h": 13 },
+    { "id": "c-upper-elec", "name": "", "kind": "corridor", "x": 24, "y": 24, "w": 5, "h": 3 },
+    { "id": "c-comms-reactor", "name": "", "kind": "corridor", "x": 6, "y": 26, "w": 4, "h": 5 },
+    { "id": "c-reactor-elec", "name": "", "kind": "corridor", "x": 13, "y": 32, "w": 16, "h": 3 },
+    { "id": "c-elec-lower", "name": "", "kind": "corridor", "x": 24, "y": 38, "w": 5, "h": 3 },
+    { "id": "c-elec-security", "name": "", "kind": "corridor", "x": 33, "y": 35, "w": 4, "h": 6 },
+    { "id": "c-storage-shields", "name": "", "kind": "corridor", "x": 49, "y": 30, "w": 4, "h": 6 },
+    { "id": "c-shields-admin", "name": "", "kind": "corridor", "x": 55, "y": 36, "w": 6, "h": 3 },
+    { "id": "c-storage-o2", "name": "", "kind": "corridor", "x": 57, "y": 23, "w": 3, "h": 3 },
+    { "id": "c-o2-weap", "name": "", "kind": "corridor", "x": 61, "y": 12, "w": 3, "h": 8 },
+    { "id": "c-security-lower", "name": "", "kind": "corridor", "x": 24, "y": 42, "w": 7, "h": 3 },
+    { "id": "c-storage-security", "name": "", "kind": "corridor", "x": 39, "y": 30, "w": 4, "h": 11 }
+  ],
+  "spawns": [
+    { "x": 34.5, "y": 6.5 }, { "x": 36.5, "y": 6.5 }, { "x": 38.5, "y": 6.5 }, { "x": 40.5, "y": 6.5 },
+    { "x": 42.5, "y": 6.5 }, { "x": 44.5, "y": 6.5 }, { "x": 34.5, "y": 11.5 }, { "x": 36.5, "y": 11.5 },
+    { "x": 38.5, "y": 11.5 }, { "x": 40.5, "y": 11.5 }, { "x": 42.5, "y": 11.5 }, { "x": 44.5, "y": 11.5 },
+    { "x": 33.0, "y": 8.5 }, { "x": 46.0, "y": 8.5 }, { "x": 39.5, "y": 3.5 }
+  ],
+  "tasks": [
+    { "id": "card", "name": "Swipe card", "kind": "swipe", "category": "common", "room": "Admin", "x": 62.4, "y": 35.2 },
+    { "id": "wires", "name": "Fix wiring", "kind": "wires", "category": "common", "room": "Electrical", "x": 31.0, "y": 28.6 },
+    { "id": "idcode", "name": "Enter ID code", "kind": "keypad", "category": "common", "room": "MedBay", "x": 23.0, "y": 10.6 },
+
+    { "id": "garbage", "name": "Empty garbage", "kind": "hold", "category": "long", "visual": true, "room": "Storage", "x": 55.6, "y": 28.6 },
+    { "id": "fuel", "name": "Fuel engines", "kind": "slider", "category": "long", "room": "Storage", "x": 46.4, "y": 23.4 },
+    { "id": "align", "name": "Align engine output", "kind": "slider", "category": "long", "room": "Upper Engine", "x": 18.6, "y": 21.5 },
+    { "id": "asteroids", "name": "Clear asteroids", "kind": "targets", "category": "long", "visual": true, "room": "Weapons", "x": 61.4, "y": 10.4 },
+    { "id": "course", "name": "Chart course", "kind": "slider", "category": "long", "room": "Navigation", "x": 5.8, "y": 6.4 },
+    { "id": "shields", "name": "Prime shields", "kind": "sequence", "category": "long", "visual": true, "room": "Shields", "x": 46.6, "y": 41.4 },
+
+    { "id": "distributor", "name": "Calibrate distributor", "kind": "slider", "category": "short", "room": "Electrical", "x": 38.8, "y": 33.6 },
+    { "id": "sample", "name": "Inspect sample", "kind": "hold", "category": "short", "room": "MedBay", "x": 25.6, "y": 5.4 },
+    { "id": "scan", "name": "Submit scan", "kind": "scan", "category": "short", "visual": true, "room": "MedBay", "x": 18.4, "y": 6.2 },
+    { "id": "manifolds", "name": "Unlock manifolds", "kind": "sequence", "category": "short", "room": "Storage", "x": 46.6, "y": 28.4 },
+    { "id": "steering", "name": "Stabilize steering", "kind": "sequence", "category": "short", "room": "Navigation", "x": 13.4, "y": 10.6 },
+    { "id": "filter", "name": "Clean O2 filter", "kind": "hold", "category": "short", "room": "O2", "x": 62.4, "y": 25.6 },
+    { "id": "divert", "name": "Divert power", "kind": "sequence", "category": "short", "room": "Reactor", "x": 5.6, "y": 38.6 },
+    { "id": "calibrate", "name": "Calibrate engine", "kind": "slider", "category": "short", "room": "Lower Engine", "x": 18.4, "y": 37.6 }
+  ],
+  "vents": [
+    { "id": "west", "points": [{ "x": 19.0, "y": 7.5 }, { "x": 6.0, "y": 22.0 }, { "x": 6.0, "y": 35.0 }] },
+    { "id": "east", "points": [{ "x": 55.0, "y": 24.0 }, { "x": 31.0, "y": 24.0 }, { "x": 63.0, "y": 22.0 }] }
+  ],
+  "sabotages": [
+    {
+      "type": "lights",
+      "name": "Lights",
+      "critical": false,
+      "seconds": 0,
+      "fixes": [{ "id": "lights", "label": "Fix lights", "x": 30.6, "y": 30.6 }]
+    },
+    {
+      "type": "reactor",
+      "name": "Reactor meltdown",
+      "critical": true,
+      "seconds": 30,
+      "fixes": [
+        { "id": "reactor-left", "label": "Hold left pad", "x": 5.6, "y": 36.4 },
+        { "id": "reactor-right", "label": "Hold right pad", "x": 12.0, "y": 36.4 }
+      ]
+    },
+    {
+      "type": "o2",
+      "name": "Oxygen failure",
+      "critical": true,
+      "seconds": 30,
+      "fixes": [
+        { "id": "o2", "label": "Enter O2 code", "x": 62.0, "y": 23.2 },
+        { "id": "o2-admin", "label": "Enter Admin code", "x": 64.0, "y": 34.4 }
+      ]
+    },
+    {
+      "type": "comms",
+      "name": "Communications",
+      "critical": false,
+      "seconds": 0,
+      "fixes": [{ "id": "comms", "label": "Fix comms", "x": 7.4, "y": 22.4 }]
+    }
+  ]
+}

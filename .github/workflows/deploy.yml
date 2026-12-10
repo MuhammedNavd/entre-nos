@@ -1,0 +1,165 @@
+name: deploy
+
+# Deploy only after the ci workflow on main passed for the same commit.
+# workflow_dispatch skips that gate and is for a manual re-deploy.
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    name: Check ci result
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    steps:
+      - name: Report
+        run: echo "Deploying ${{ github.event.workflow_run.head_sha || github.sha }}"
+
+  api:
+    name: Server
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: ${{ vars.API_URL }}
+    steps:
+      - name: Check configuration
+        env:
+          API_URL: ${{ vars.API_URL }}
+          HOOK: ${{ secrets.KOYEB_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$API_URL" ]; then
+            echo "::error::Repository variable API_URL is not set (for example https://entrenos-api.onrender.com)"
+            exit 1
+          fi
+          if [ -z "$HOOK" ]; then
+            echo "::error::Secret KOYEB_DEPLOY_HOOK is not set"
+            exit 1
+          fi
+
+      - name: Trigger host deploy
+        env:
+          HOOK: ${{ secrets.KOYEB_DEPLOY_HOOK }}
+        run: curl -fsS --retry 3 --retry-delay 5 -X POST "$HOOK"
+
+      - name: Wait for health
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: |
+          BASE="${API_URL%/}"
+          for i in $(seq 1 60); do
+            body=$(curl -fsS --max-time 10 "$BASE/api/health" || true)
+            if echo "$body" | grep -q '"status":"ok"'; then
+              echo "$body"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::GET $BASE/api/health did not return status ok after 5 minutes"
+          exit 1
+
+  web:
+    name: Client
+    needs: api
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: ${{ steps.deploy.outputs.url }}
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Check configuration
+        env:
+          TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::Secret VERCEL_TOKEN is not set"
+            exit 1
+          fi
+
+      - name: Install Vercel CLI
+        run: bun add -g vercel@latest
+
+      - name: Pull project settings
+        env:
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: vercel pull --yes --environment=production --token="${{ secrets.VERCEL_TOKEN }}"
+
+      # The client talks to the server on another origin, so bake the API URL in
+      # at build time. Without it the built client calls /api on the Vercel host.
+      - name: Build
+        env:
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VITE_API_URL: ${{ vars.API_URL }}
+        run: vercel build --prod --token="${{ secrets.VERCEL_TOKEN }}"
+
+      - name: Deploy
+        id: deploy
+        env:
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          url=$(vercel deploy --prebuilt --prod --token="${{ secrets.VERCEL_TOKEN }}")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Deployed $url"
+
+  verify:
+    name: Production smoke
+    needs: web
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+
+      - name: Run smoke against production
+        env:
+          BASE: ${{ vars.API_URL }}
+        run: node scripts/smoke.mjs
+
+  tag:
+    name: Tag release
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+
+      - name: Create tag
+        run: |
+          tag="v1.0.$(date -u +%Y%m%d%H%M)"
+          git tag "$tag"
+          git push origin "$tag"
+          echo "Tagged $tag"

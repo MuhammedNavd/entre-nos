@@ -1,0 +1,196 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_VERSION: 10.0.x
+  DOTNET_NOLOGO: '1'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  NODE_VERSION: 22.x
+
+jobs:
+  api:
+    name: API build and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Restore
+        run: dotnet restore services/EntreNos.Api
+
+      - name: Build (warnings are errors)
+        run: dotnet build services/EntreNos.Api -c Release --no-restore -warnaserror
+
+      - name: Test
+        run: |
+          if ls tests/*/*.csproj >/dev/null 2>&1; then
+            dotnet test tests -c Release --no-build
+          else
+            echo "No test project yet. The smoke job covers the game path."
+          fi
+
+      - name: Format check
+        run: dotnet format services/EntreNos.Api --verify-no-changes --no-restore
+
+  web:
+    name: Client build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Build (tsc -b + vite build)
+        run: bun run build
+
+      - name: Upload client
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: apps/web/dist
+          retention-days: 7
+
+  image:
+    name: API image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build container
+        run: docker build -t entrenos-api:ci .
+
+  security:
+    name: Security scans
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Vulnerable NuGet packages
+        run: |
+          dotnet restore services/EntreNos.Api
+          dotnet list services/EntreNos.Api package --vulnerable --include-transitive | tee out.txt
+          if grep -Eiq 'Critical|High' out.txt; then
+            echo "::error::High or critical NuGet vulnerability found"
+            exit 1
+          fi
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Vulnerable npm packages
+        working-directory: apps/web
+        run: bun install --frozen-lockfile && bun audit --audit-level=high
+
+  codeql:
+    name: CodeQL
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [csharp, javascript-typescript]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: ${{ matrix.language }}
+
+      - uses: actions/setup-dotnet@v4
+        if: matrix.language == 'csharp'
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Build for analysis
+        if: matrix.language == 'csharp'
+        run: dotnet build services/EntreNos.Api -c Release
+
+      - uses: github/codeql-action/analyze@v3
+        with:
+          category: /language:${{ matrix.language }}
+
+  smoke:
+    name: End-to-end smoke
+    needs: [api, web]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: apps/web/dist
+
+      - name: Start API
+        run: |
+          dotnet build services/EntreNos.Api -c Release
+          nohup dotnet run --project services/EntreNos.Api -c Release --no-build \
+            --urls http://127.0.0.1:5180 > /tmp/api.log 2>&1 &
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:5180/api/health; then
+              echo "API is up"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "API did not start"
+          cat /tmp/api.log
+          exit 1
+
+      - name: Run smoke test
+        run: node scripts/smoke.mjs
+
+      - name: Show API log on failure
+        if: failure()
+        run: cat /tmp/api.log
