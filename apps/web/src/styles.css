@@ -332,7 +332,7 @@ input { font: inherit; color: inherit; }
 }
 .manual-title { display: flex; flex-direction: column; align-items: center; flex: 1; text-align: center; }
 .manual-title strong { font-size: 16px; }
-.manual-scroll { overflow: auto; padding: 0 clamp(16px, 3vw, 40px) 50px; }
+.manual-scroll { overflow: auto; padding: 0 clamp(16px, 3vw, 40px) 50px; scroll-padding-top: 18px; }
 .manual-hero {
   display: grid;
   grid-template-columns: 0.9fr 1.1fr;
@@ -351,28 +351,45 @@ input { font: inherit; color: inherit; }
   background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line);
   font-size: 12px; font-weight: 700;
 }
+.manual-body {
+  display: grid;
+  grid-template-columns: 238px minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+  max-width: 1320px;
+  margin: 20px auto 0;
+}
 .manual-toc {
-  display: flex; flex-wrap: wrap; gap: 7px;
-  padding: 14px; border-radius: 16px;
+  display: flex; flex-direction: column; gap: 3px;
+  padding: 12px; border-radius: 18px;
   border: 1px solid var(--line);
-  background: rgba(15, 24, 38, 0.7);
-  position: sticky; top: 0; z-index: 3;
+  background: linear-gradient(180deg, #0f1b2b, #0a1320);
+  position: sticky; top: 0; z-index: 5;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.28);
+}
+.manual-toc-label {
+  padding: 5px 10px 9px;
+  color: var(--muted); font-size: 10px; font-weight: 800;
+  letter-spacing: 0.16em; text-transform: uppercase;
 }
 .manual-toc button {
-  display: inline-flex; align-items: center; gap: 7px;
-  padding: 6px 11px; border-radius: 999px;
-  font-size: 12px; font-weight: 700; color: #bccbe0;
+  display: flex; align-items: center; gap: 9px;
+  width: 100%; padding: 8px 10px; border-radius: 10px;
+  text-align: left;
+  font-size: 12.5px; font-weight: 700; color: #b8c8de;
   border: 1px solid transparent;
 }
-.manual-toc button span { color: var(--yellow); font-size: 10px; letter-spacing: 0.08em; }
-.manual-toc button:hover { background: rgba(255, 255, 255, 0.06); border-color: var(--line); }
-.manual-content { max-width: 1040px; margin: 20px auto 0; display: grid; gap: 16px; }
+.manual-toc button span { flex: 0 0 18px; color: #7f93ad; font-size: 10px; letter-spacing: 0.06em; }
+.manual-toc button:hover { background: rgba(255, 255, 255, 0.05); border-color: var(--line); }
+.manual-toc button.active { color: #fff; background: rgba(255, 212, 71, 0.09); border-color: rgba(255, 212, 71, 0.24); }
+.manual-toc button.active span { color: var(--yellow); }
+.manual-content { max-width: none; margin: 0; display: grid; gap: 16px; min-width: 0; }
 .manual-section {
   padding: 26px;
   border-radius: 20px;
   border: 1px solid var(--line);
   background: linear-gradient(180deg, rgba(19, 30, 47, 0.85), rgba(11, 18, 30, 0.9));
-  scroll-margin-top: 80px;
+  scroll-margin-top: 18px;
 }
 .manual-section h2 { display: flex; align-items: center; gap: 12px; font-size: 26px; margin-bottom: 12px; }
 .manual-section h2 span {
@@ -1206,6 +1223,25 @@ kbd {
   .meeting-body { grid-template-columns: 1fr; }
   .manual-grid.three { grid-template-columns: 1fr 1fr; }
 }
+@media (max-width: 980px) {
+  .manual-body { display: block; margin-top: 14px; }
+  .manual-toc {
+    flex-direction: row; flex-wrap: nowrap; gap: 6px;
+    overflow-x: auto; padding: 9px; margin-bottom: 14px;
+    border-radius: 14px; box-shadow: 0 14px 30px rgba(0, 0, 0, 0.24);
+    background: rgba(9, 15, 25, 0.98);
+    backdrop-filter: blur(12px);
+    scrollbar-width: none;
+  }
+  .manual-toc::-webkit-scrollbar { display: none; }
+  .manual-toc-label { display: none; }
+  .manual-toc button {
+    flex: 0 0 auto; width: auto; padding: 7px 11px;
+    border: 1px solid var(--line); background: rgba(255, 255, 255, 0.03);
+  }
+  .manual-section { scroll-margin-top: 72px; }
+}
+
 @media (max-width: 760px) {
   .menu-top { flex-wrap: wrap; padding: 14px 16px; }
   .tabs { order: 3; width: 100%; justify-content: center; }
@@ -1226,7 +1262,6 @@ kbd {
   .manual-crew { transform: scale(0.8); }
   .manual-section { padding: 18px; }
   .manual-table > div, .manual-table.wide > div { grid-template-columns: 1fr; gap: 4px; }
-  .manual-toc { position: static; }
   .lobby-grid { padding: 0 12px 24px; }
   .crew-card { padding: 18px; }
   .crew-grid { grid-template-columns: 1fr 1fr; }

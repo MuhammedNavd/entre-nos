@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Crewmate } from './Crewmate';
 import { Icon } from './Icon';
 
@@ -25,8 +26,32 @@ const SECTIONS = [
 ] as const;
 
 export function Manual({ embedded = false, onBack, onClose }: Props) {
+  const [active, setActive] = useState<string>('start');
+
+  useEffect(() => {
+    const root = document.querySelector('.manual-scroll');
+    const sections = SECTIONS.map(([id]) => document.getElementById(`manual-${id}`)).filter(
+      (section): section is HTMLElement => section !== null
+    );
+    if (!root || sections.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible[0]) setActive(visible[0].target.id.replace('manual-', ''));
+      },
+      { root, rootMargin: '-12% 0px -68% 0px', threshold: 0 }
+    );
+    sections.forEach((section) => observer.observe(section));
+    return () => observer.disconnect();
+  }, []);
+
   const jump = (id: string) => {
-    document.getElementById(`manual-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setActive(id);
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.getElementById(`manual-${id}`)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
   };
 
   return (
@@ -73,16 +98,23 @@ export function Manual({ embedded = false, onBack, onClose }: Props) {
           </div>
         </div>
 
-        <nav className="manual-toc" aria-label="Manual contents">
-          {SECTIONS.map(([id, title], i) => (
-            <button key={id} onClick={() => jump(id)}>
-              <span>{String(i + 1).padStart(2, '0')}</span>
-              {title}
-            </button>
-          ))}
-        </nav>
+        <div className="manual-body">
+          <nav className="manual-toc" aria-label="Manual contents">
+            <span className="manual-toc-label">Contents</span>
+            {SECTIONS.map(([id, title], i) => (
+              <button
+                key={id}
+                className={active === id ? 'active' : ''}
+                aria-current={active === id ? 'true' : undefined}
+                onClick={() => jump(id)}
+              >
+                <span>{String(i + 1).padStart(2, '0')}</span>
+                {title}
+              </button>
+            ))}
+          </nav>
 
-        <div className="manual-content">
+          <div className="manual-content">
           <article id="manual-start" className="manual-section">
             <h2><span>01</span> Start here</h2>
             <p>
@@ -400,6 +432,7 @@ export function Manual({ embedded = false, onBack, onClose }: Props) {
               </button>
             </div>
           </article>
+          </div>
         </div>
       </div>
     </section>
