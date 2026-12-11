@@ -35,16 +35,22 @@ export function App() {
 
   const loadMap = useCallback(async () => {
     setServer('checking');
-    try {
-      const res = await fetch(apiUrl('/api/map'), { signal: AbortSignal.timeout(9000) });
-      if (!res.ok) throw new Error('map');
-      setMap(await res.json());
-      setError('');
-      setServer('online');
-    } catch {
-      setServer('offline');
-      setError('The game server is offline. Try again in a moment.');
+    // The free host sleeps when no one plays. The first reply can take a
+    // minute, so try three times before we show an error.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const res = await fetch(apiUrl('/api/map'), { signal: AbortSignal.timeout(25000) });
+        if (!res.ok) throw new Error('map');
+        setMap(await res.json());
+        setError('');
+        setServer('online');
+        return;
+      } catch {
+        if (attempt < 2) await new Promise((done) => setTimeout(done, 3000));
+      }
     }
+    setServer('offline');
+    setError('The free game server did not answer. Wait a minute, then press Try again.');
   }, []);
 
   useEffect(() => {

@@ -97,7 +97,7 @@ export function MainMenu({ name, code, busy, error, server, onRetry, onName, onC
               <p>Create a room, or join one with a code.</p>
               <span className={`server-pill ${server}`} role="status">
                 <i />
-                {server === 'online' ? 'Server online' : server === 'checking' ? 'Checking server…' : 'Server offline'}
+                {server === 'online' ? 'Server online' : server === 'checking' ? 'Waking the server…' : 'Server offline'}
               </span>
             </div>
 
