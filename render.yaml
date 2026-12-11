@@ -9,7 +9,5 @@ services:
     healthCheckPath: /api/health
     autoDeploy: true
     envVars:
-      - key: ASPNETCORE_URLS
-        value: http://0.0.0.0:8080
       - key: ENTRENOS_ORIGINS
-        value: https://entre-nos-sable.vercel.app,https://entre-nos-cooking19.vercel.app
+        value: https://entre-nos-sable.vercel.app,https://entre-nos-cooking19.vercel.app,https://entre-nos-git-main-cooking19.vercel.app

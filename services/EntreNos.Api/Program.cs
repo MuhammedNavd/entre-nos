@@ -5,6 +5,13 @@ using Microsoft.Extensions.FileProviders;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Render and other container hosts give the port in PORT. Local runs use
+// ASPNETCORE_URLS from the command line, or the default below.
+var port = Environment.GetEnvironmentVariable("PORT");
+var explicitUrls = Environment.GetEnvironmentVariable("ASPNETCORE_URLS");
+if (!string.IsNullOrWhiteSpace(port) && string.IsNullOrWhiteSpace(explicitUrls))
+    builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
+
 builder.Services.AddSingleton(sp => MapData.Load(
     ResolveMapFile(builder.Environment),
     sp.GetRequiredService<ILoggerFactory>().CreateLogger("Map")));
