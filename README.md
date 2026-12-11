@@ -94,6 +94,7 @@ cd apps/web && bun run build
 <https://render.com/deploy?repo=https://github.com/MuhammedNavd/entre-nos>, sign in with GitHub, and apply the
 blueprint. Render builds the root `Dockerfile` and gives a stable URL such as `https://entre-nos-api.onrender.com`.
 The free plan sleeps after 15 minutes without traffic. The first visit then waits about one minute.
+A free uptime ping stops that wait; see [Keep the server awake](#keep-the-server-awake).
 
 **Client on Vercel.** Import the repository, set the project root to `apps/web`, build with `bun run build`, output
 `dist`. The client reads `apps/web/public/api-host.json` at start-up, so a new server URL needs only an edit of that
@@ -104,6 +105,27 @@ Set `ENTRENOS_ORIGINS` on the server to the Vercel URL (comma-separated for prev
 the production aliases.
 
 > Vercel cannot host the game server. A match needs a 20 Hz loop and long-lived WebSocket connections. Vercel serves only the static client. This is why the two parts deploy separately.
+
+### Keep the server awake
+
+UptimeRobot (free plan) checks `https://entre-nos-api-4kno.onrender.com/api/health` every 5 minutes. This traffic stops the 15-minute sleep, so players do not wait a minute at the start. The same check also sends an email when the server is down. No card is needed.
+
+1. Open <https://dashboard.uptimerobot.com/sign-up> and make a free account.
+2. Press **+ Add New Monitor**.
+3. Set **Monitor Type** to **Keyword**.
+4. Set **Friendly Name** to `Entre nos API`.
+5. Set **URL** to `https://entre-nos-api-4kno.onrender.com/api/health`.
+6. Set **Keyword** to `ok` and **Keyword Type** to `exists`.
+7. Set **Monitoring Interval** to **5 minutes**.
+8. Press **Create Monitor**.
+
+Use a Keyword monitor, not a Website monitor. A Website monitor sends `HEAD` by default. The API now answers `HEAD` too, but the keyword also proves that the server returns the right JSON.
+
+Notes:
+
+- Only one free service fits the 750-hour monthly limit. 24/7 use is about 744 hours in a 31-day month.
+- The client still retries a slow start. A ping is not a guarantee; a deploy or a Render restart can still take a minute.
+- If you change the server URL, change the monitor URL too.
 
 `.github/workflows/ci.yml` checks every push. `.github/workflows/deploy.yml` runs after `ci` passes on `main`: it deploys the API from its host hook, waits for `/api/health`, deploys the client to Vercel with `VITE_API_URL`, runs the smoke test against production, and tags the release.
 

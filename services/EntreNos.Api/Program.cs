@@ -44,7 +44,8 @@ app.Use(async (ctx, next) =>
 app.UseCors();
 app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(20) });
 
-app.MapGet("/api/health", (RoomRegistry rooms) => Results.Ok(new
+// GET and HEAD: uptime monitors may use either method to wake the service.
+app.MapMethods("/api/health", new[] { "GET", "HEAD" }, (RoomRegistry rooms) => Results.Ok(new
 {
     status = "ok",
     rooms = rooms.RoomCount,
