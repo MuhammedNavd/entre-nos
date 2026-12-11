@@ -9,13 +9,15 @@ interface Props {
   code: string;
   busy: boolean;
   error: string;
+  server: 'checking' | 'online' | 'offline';
+  onRetry: () => void;
   onName: (value: string) => void;
   onCode: (value: string) => void;
   onJoin: () => void;
   onCreate: () => void;
 }
 
-export function MainMenu({ name, code, busy, error, onName, onCode, onJoin, onCreate }: Props) {
+export function MainMenu({ name, code, busy, error, server, onRetry, onName, onCode, onJoin, onCreate }: Props) {
   const [tab, setTab] = useState<'play' | 'manual'>('play');
   const [muted, setMutedState] = useState(isMuted());
 
@@ -93,6 +95,10 @@ export function MainMenu({ name, code, busy, error, onName, onCode, onJoin, onCr
             <div className="join-head">
               <h2>Get on the ship</h2>
               <p>Create a room, or join one with a code.</p>
+              <span className={`server-pill ${server}`} role="status">
+                <i />
+                {server === 'online' ? 'Server online' : server === 'checking' ? 'Checking server…' : 'Server offline'}
+              </span>
             </div>
 
             <form
@@ -128,7 +134,17 @@ export function MainMenu({ name, code, busy, error, onName, onCode, onJoin, onCr
                 />
               </label>
 
-              {error && <p className="error">{error}</p>}
+              {error && (
+                <div className="error-row" role="alert">
+                  <Icon name="alert" size={16} />
+                  <span>{error}</span>
+                  {server === 'offline' && (
+                    <button className="ghost small" type="button" onClick={onRetry} disabled={busy}>
+                      Try again
+                    </button>
+                  )}
+                </div>
+              )}
 
               <button className="primary big" type="submit" disabled={busy}>
                 {busy ? 'Connecting…' : code.trim() ? (<><Icon name="play" /> Join room</>) : (<><Icon name="play" /> Create room</>)}
@@ -147,7 +163,7 @@ export function MainMenu({ name, code, busy, error, onName, onCode, onJoin, onCr
       )}
 
       <footer className="menu-foot">
-        <span>La Nave · build 1.0</span>
+        <span>La Nave · build 1.1</span>
         <span>Server-authoritative · 20 ticks per second</span>
         <span>Free to play</span>
       </footer>

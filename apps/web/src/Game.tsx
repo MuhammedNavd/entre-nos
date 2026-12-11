@@ -283,7 +283,10 @@ export function Game({ net, map, snap, onLeave, onManual }: Props) {
                 if (items.length === 0) return null;
                 return (
                   <div key={cat} className="task-group">
-                    <span className="task-cat" style={{ color: TASK_CATEGORY_COLORS[cat] }}>{cat}</span>
+                    <span className="task-cat" style={{ color: TASK_CATEGORY_COLORS[cat] }}>
+                      {cat}
+                      <small>{items.filter((t) => t.done).length}/{items.length}</small>
+                    </span>
                     {items.map((t) => (
                       <div key={t.id} className={`task-row ${t.done ? 'done' : ''}`}>
                         <span className="dot" style={{ background: TASK_CATEGORY_COLORS[cat] }} />

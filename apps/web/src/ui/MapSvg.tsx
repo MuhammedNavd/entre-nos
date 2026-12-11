@@ -11,7 +11,23 @@ interface Props {
   className?: string;
 }
 
-const ROOM_FILL = ['#1d2b42', '#1f2f3f', '#242a44', '#1b3446', '#26303a'];
+const ROOM_FILL = ['#1e2d45', '#203243', '#262b48', '#1c3749', '#27323e'];
+const ROOM_ACCENT: Record<string, string> = {
+  cafeteria: '#ffd447',
+  weapons: '#ff8b6b',
+  navigation: '#7fb2ff',
+  medbay: '#5ee0a0',
+  o2: '#7df0bc',
+  shields: '#6fc9ff',
+  communications: '#b28dff',
+  storage: '#ffb86b',
+  admin: '#ffd447',
+  electrical: '#ffcf5c',
+  security: '#9fb4ff',
+  reactor: '#62ffd4',
+  'upper-engine': '#ff9a5c',
+  'lower-engine': '#ff9a5c',
+};
 
 /** The whole ship in one SVG. Used in the lobby and in the in-game map. */
 export function MapSvg({
@@ -38,7 +54,9 @@ export function MapSvg({
       aria-label={`Map of ${map.name}`}
     >
       <rect x={-1} y={-1} width={map.width + 2} height={map.height + 2} fill="#070b16" />
-      {map.areas.map((area) => (
+      {map.areas.map((area) => {
+        const accent = ROOM_ACCENT[area.id] ?? '#5f7ea6';
+        return (
         <g key={area.id}>
           <rect
             x={area.x}
@@ -50,12 +68,15 @@ export function MapSvg({
             stroke={area.kind === 'room' ? '#33486a' : '#22314a'}
             strokeWidth={0.14}
           />
+          {area.kind === 'room' && (
+            <rect x={area.x + 0.9} y={area.y + 0.55} width={area.w - 1.8} height={0.18} rx={0.09} fill={accent} opacity={0.6} />
+          )}
           {labels && area.kind === 'room' && (
             <text
               x={area.x + area.w / 2}
               y={area.y + area.h / 2}
-              fill="#a9bedd"
-              fontSize={1.08}
+              fill="#c2d4ee"
+              fontSize={Math.min(1.08, (area.w - 1.3) / Math.max(1, area.name.length * 0.62))}
               fontWeight={700}
               textAnchor="middle"
               dominantBaseline="middle"
@@ -65,7 +86,8 @@ export function MapSvg({
             </text>
           )}
         </g>
-      ))}
+        );
+      })}
 
       {vents &&
         map.vents.map((network) =>

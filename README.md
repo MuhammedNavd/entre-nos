@@ -90,9 +90,18 @@ cd apps/web && bun run build
 
 ## Deploy
 
-**Client on Vercel.** Import the repository, set the project root to `apps/web`, build with `bun run build`, output `dist`. Add `VITE_API_URL` in production, for example `https://entrenos-api.onrender.com`. `apps/web/vercel.json` supplies the SPA rewrite.
+**Server on Render (free).** The repository has a `render.yaml` blueprint. Open
+<https://render.com/deploy?repo=https://github.com/MuhammedNavd/entre-nos>, sign in with GitHub, and apply the
+blueprint. Render builds the root `Dockerfile` and gives a stable URL such as `https://entre-nos-api.onrender.com`.
+The free plan sleeps after 15 minutes without traffic. The first visit then waits about one minute.
 
-**Server on a container host.** Use Koyeb, Render, Fly.io or any host that keeps a process alive and supports WebSockets. Build the root `Dockerfile`, expose port 8080, and set `ENTRENOS_ORIGINS` to the Vercel URL (comma-separated for previews).
+**Client on Vercel.** Import the repository, set the project root to `apps/web`, build with `bun run build`, output
+`dist`. The client reads `apps/web/public/api-host.json` at start-up, so a new server URL needs only an edit of that
+file and a new deploy. No client code change and no build variable are needed. `VITE_API_URL` is a fallback for
+special builds. `apps/web/vercel.json` supplies the SPA rewrite.
+
+Set `ENTRENOS_ORIGINS` on the server to the Vercel URL (comma-separated for previews). `render.yaml` already lists
+the production aliases.
 
 > Vercel cannot host the game server. A match needs a 20 Hz loop and long-lived WebSocket connections. Vercel serves only the static client. This is why the two parts deploy separately.
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { NetClient, apiUrl } from './net';
+import { NetClient, apiUrl, initApi } from './net';
 import { Game } from './Game';
 import { MainMenu } from './screens/MainMenu';
 import { LobbyScreen } from './screens/Lobby';
@@ -7,6 +7,7 @@ import { Manual } from './ui/Manual';
 import { GameMap, Lobby, Snapshot } from './game/types';
 
 type Screen = 'join' | 'lobby' | 'game';
+type ServerState = 'checking' | 'online' | 'offline';
 
 export function App() {
   const [map, setMap] = useState<GameMap | null>(null);
@@ -18,6 +19,7 @@ export function App() {
   const [myId, setMyId] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [server, setServer] = useState<ServerState>('checking');
   const [toast, setToast] = useState('');
   const [manualOpen, setManualOpen] = useState(false);
 
@@ -31,19 +33,30 @@ export function App() {
     toastTimer.current = window.setTimeout(() => setToast(''), 3200);
   }, []);
 
+  const loadMap = useCallback(async () => {
+    setServer('checking');
+    try {
+      const res = await fetch(apiUrl('/api/map'), { signal: AbortSignal.timeout(9000) });
+      if (!res.ok) throw new Error('map');
+      setMap(await res.json());
+      setError('');
+      setServer('online');
+    } catch {
+      setServer('offline');
+      setError('The game server is offline. Try again in a moment.');
+    }
+  }, []);
+
   useEffect(() => {
-    fetch(apiUrl('/api/map'))
-      .then((r) => {
-        if (!r.ok) throw new Error('map');
-        return r.json();
-      })
-      .then(setMap)
-      .catch(() => setError('Could not load the ship map. Is the game server running?'));
+    void (async () => {
+      await initApi();
+      await loadMap();
+    })();
 
     const params = new URLSearchParams(location.search);
     const room = params.get('room');
     if (room) setCode(room.toUpperCase().slice(0, 6));
-  }, []);
+  }, [loadMap]);
 
   const handleMessage = useCallback(
     (msg: any) => {
@@ -119,7 +132,8 @@ export function App() {
         await net.connect(roomCode.trim().toUpperCase(), clean);
         netRef.current = net;
       } catch {
-        setError('Could not join. Check the room code, or make a new room.');
+        setServer('offline');
+        setError('Could not reach the game server. Try again in a moment.');
       } finally {
         setBusy(false);
       }
@@ -140,7 +154,8 @@ export function App() {
       const data = await res.json();
       await connect(data.code);
     } catch {
-      setError('Could not create a room. Is the game server running?');
+      setServer('offline');
+      setError('Could not reach the game server. Try again in a moment.');
     } finally {
       setBusy(false);
     }
@@ -208,12 +223,14 @@ export function App() {
 
   return (
     <>
-      <MainMenu
-        name={name}
-        code={code}
-        busy={busy}
-        error={error}
-        onName={setName}
+              <MainMenu
+          name={name}
+          code={code}
+          busy={busy}
+          error={error}
+          server={server}
+          onRetry={() => void loadMap()}
+          onName={setName}
         onCode={setCode}
         onJoin={joinRoom}
         onCreate={() => void createRoom()}

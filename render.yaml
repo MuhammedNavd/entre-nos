@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: entre-nos-api
+    runtime: docker
+    plan: free
+    region: ohio
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: ASPNETCORE_URLS
+        value: http://0.0.0.0:8080
+      - key: ENTRENOS_ORIGINS
+        value: https://entre-nos-sable.vercel.app,https://entre-nos-cooking19.vercel.app

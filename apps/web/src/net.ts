@@ -3,22 +3,57 @@ export type Handler = (msg: any) => void;
 /**
  * Base URL of the game server.
  *
- * Empty in development (Vite proxies /api and /ws) and in the single-container
- * build, where the server also serves this client. Set VITE_API_URL when the
- * client and the server live on different hosts, for example Vercel + Koyeb.
+ * A moved server must not need a new client build. The deployed client reads
+ * `api-host.json` at runtime, and the build-time VITE_API_URL is only a
+ * fallback. In development the Vite proxy serves /api and /ws on one origin.
  */
-const API_BASE = String(import.meta.env.VITE_API_URL ?? '')
+const BUILD_API = String(import.meta.env.VITE_API_URL ?? '')
   .trim()
   .replace(/\/+$/, '');
 
+let apiBase = BUILD_API;
+
 export function apiUrl(path: string): string {
-  return `${API_BASE}${path}`;
+  return `${apiBase}${path}`;
+}
+
+export function apiHost(): string {
+  return apiBase;
+}
+
+/** Find the game server once at start-up. */
+export async function initApi(): Promise<string> {
+  const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  if (local) {
+    apiBase = BUILD_API;
+    return apiBase;
+  }
+
+  try {
+    const res = await fetch('/api-host.json', {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(4000),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const url = String(data?.apiUrl ?? '').trim().replace(/\/+$/, '');
+      if (url) {
+        apiBase = url;
+        return apiBase;
+      }
+    }
+  } catch {
+    /* the fallback below still applies */
+  }
+
+  apiBase = BUILD_API;
+  return apiBase;
 }
 
 function socketUrl(code: string, name: string): string {
   const query = `?room=${encodeURIComponent(code)}&name=${encodeURIComponent(name)}`;
-  if (API_BASE) {
-    const base = new URL(API_BASE);
+  if (apiBase) {
+    const base = new URL(apiBase);
     const proto = base.protocol === 'https:' ? 'wss' : 'ws';
     return `${proto}://${base.host}/ws${query}`;
   }
