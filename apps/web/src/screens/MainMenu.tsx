@@ -166,6 +166,7 @@ export function MainMenu({ name, code, busy, error, server, onRetry, onName, onC
         <span>La Nave · build 1.1</span>
         <span>Server-authoritative · 20 ticks per second</span>
         <span>Free to play</span>
+        <span>© 2026 Naveeduuu</span>
       </footer>
     </div>
   );

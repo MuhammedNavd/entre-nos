@@ -16,6 +16,10 @@ concurrency:
   group: deploy-production
   cancel-in-progress: false
 
+env:
+  VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+  VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+
 jobs:
   gate:
     name: Check ci result
@@ -37,21 +41,28 @@ jobs:
       - name: Check configuration
         env:
           API_URL: ${{ vars.API_URL }}
-          HOOK: ${{ secrets.KOYEB_DEPLOY_HOOK }}
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
         run: |
           if [ -z "$API_URL" ]; then
-            echo "::error::Repository variable API_URL is not set (for example https://entrenos-api.onrender.com)"
+            echo "::error::Repository variable API_URL is not set (for example https://entre-nos-api-4kno.onrender.com)"
             exit 1
           fi
           if [ -z "$HOOK" ]; then
-            echo "::error::Secret KOYEB_DEPLOY_HOOK is not set"
-            exit 1
+            echo "::warning::Secret RENDER_DEPLOY_HOOK is not set. Render then deploys by itself on a push to main."
           fi
 
+      # Render deploys on a push to main (autoDeployTrigger: commit). This hook
+      # is a fallback. It also covers a service that Render cannot watch, such
+      # as one connected through a public repository URL.
       - name: Trigger host deploy
         env:
-          HOOK: ${{ secrets.KOYEB_DEPLOY_HOOK }}
-        run: curl -fsS --retry 3 --retry-delay 5 -X POST "$HOOK"
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "No deploy hook. Skip."
+            exit 0
+          fi
+          curl -fsS --retry 3 --retry-delay 5 -X POST "$HOOK"
 
       - name: Wait for health
         env:

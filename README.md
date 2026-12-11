@@ -4,6 +4,8 @@ A complete browser social-deduction game for 4–15 players. Crewmates finish ta
 
 The name means “between us” in Portuguese. This is a standalone codebase with its own git history. It uses no other project in this workspace.
 
+© 2026 Naveeduuu. Powered by Naveeduuu.
+
 ## What is in v1.0
 
 - **One map, La Nave**: 14 rooms, 18 corridors, 17 tasks, 2 vent networks, Admin table and MedBay Vitals.
@@ -129,7 +131,10 @@ Notes:
 
 `.github/workflows/ci.yml` checks every push. `.github/workflows/deploy.yml` runs after `ci` passes on `main`: it deploys the API from its host hook, waits for `/api/health`, deploys the client to Vercel with `VITE_API_URL`, runs the smoke test against production, and tags the release.
 
-Secrets: `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `KOYEB_DEPLOY_HOOK`. Variable: `API_URL`.
+Secrets: `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `RENDER_DEPLOY_HOOK`. Variable: `API_URL`.
+
+**Render auto-deploy.** `render.yaml` sets `branch: main` and `autoDeployTrigger: commit`, so every push to `main` rebuilds the server. If the service was made from a public repository URL, Render cannot watch the repo. Then add the
+Render deploy hook as the secret `RENDER_DEPLOY_HOOK` (Service → Settings → Deploy Hook). The deploy workflow then calls it after CI, and it also works with a service Render cannot watch.
 
 ## Layout
 

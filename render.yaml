@@ -4,10 +4,11 @@ services:
     runtime: docker
     plan: free
     region: ohio
+    branch: main
+    autoDeployTrigger: commit
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /api/health
-    autoDeploy: true
     envVars:
       - key: ENTRENOS_ORIGINS
         value: https://entre-nos-sable.vercel.app,https://entre-nos-cooking19.vercel.app,https://entre-nos-git-main-cooking19.vercel.app
