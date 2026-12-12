@@ -17,8 +17,9 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-  VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+  # A repository variable API_URL can override this. The default is the
+  # free Render service, so a fresh clone needs no setup.
+  API_URL: ${{ vars.API_URL || 'https://entre-nos-api-4kno.onrender.com' }}
 
 jobs:
   gate:
@@ -33,24 +34,11 @@ jobs:
     name: Server
     needs: gate
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     environment:
       name: production
-      url: ${{ vars.API_URL }}
+      url: ${{ env.API_URL }}
     steps:
-      - name: Check configuration
-        env:
-          API_URL: ${{ vars.API_URL }}
-          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
-        run: |
-          if [ -z "$API_URL" ]; then
-            echo "::error::Repository variable API_URL is not set (for example https://entre-nos-api-4kno.onrender.com)"
-            exit 1
-          fi
-          if [ -z "$HOOK" ]; then
-            echo "::warning::Secret RENDER_DEPLOY_HOOK is not set. Render then deploys by itself on a push to main."
-          fi
-
       # Render deploys on a push to main (autoDeployTrigger: commit). This hook
       # is a fallback. It also covers a service that Render cannot watch, such
       # as one connected through a public repository URL.
@@ -59,25 +47,24 @@ jobs:
           HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
         run: |
           if [ -z "$HOOK" ]; then
-            echo "No deploy hook. Skip."
+            echo "::warning::Secret RENDER_DEPLOY_HOOK is not set. Render then deploys by itself on a push to main."
             exit 0
           fi
           curl -fsS --retry 3 --retry-delay 5 -X POST "$HOOK"
 
       - name: Wait for health
         env:
-          API_URL: ${{ vars.API_URL }}
+          BASE: ${{ env.API_URL }}
         run: |
-          BASE="${API_URL%/}"
-          for i in $(seq 1 60); do
-            body=$(curl -fsS --max-time 10 "$BASE/api/health" || true)
+          for i in $(seq 1 90); do
+            body=$(curl -fsS --max-time 20 "$BASE/api/health" || true)
             if echo "$body" | grep -q '"status":"ok"'; then
               echo "$body"
               exit 0
             fi
-            sleep 5
+            sleep 10
           done
-          echo "::error::GET $BASE/api/health did not return status ok after 5 minutes"
+          echo "::error::GET $BASE/api/health did not return status ok"
           exit 1
 
   web:
@@ -87,7 +74,7 @@ jobs:
     timeout-minutes: 15
     environment:
       name: production
-      url: ${{ steps.deploy.outputs.url }}
+      url: https://entre-nos-sable.vercel.app
     defaults:
       run:
         working-directory: apps/web
@@ -102,35 +89,45 @@ jobs:
         with:
           bun-version: latest
 
+      # The Vercel project is linked to this repository, so Vercel builds the
+      # client on each push to main. A token is optional: it lets this job
+      # deploy by itself when VERCEL_TOKEN is set.
       - name: Check configuration
+        id: check
         env:
           TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
           if [ -z "$TOKEN" ]; then
-            echo "::error::Secret VERCEL_TOKEN is not set"
-            exit 1
+            echo "::notice::No VERCEL_TOKEN. Vercel deploys the client on its own from the Git link."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          echo "deploy=true" >> "$GITHUB_OUTPUT"
 
       - name: Install Vercel CLI
+        if: steps.check.outputs.deploy == 'true'
         run: bun add -g vercel@latest
 
       - name: Pull project settings
+        if: steps.check.outputs.deploy == 'true'
         env:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: vercel pull --yes --environment=production --token="${{ secrets.VERCEL_TOKEN }}"
 
-      # The client talks to the server on another origin, so bake the API URL in
-      # at build time. Without it the built client calls /api on the Vercel host.
+      # The client talks to the server on another origin. It reads the address
+      # at run time from api-host.json, so this value is only a fallback.
       - name: Build
+        if: steps.check.outputs.deploy == 'true'
         env:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-          VITE_API_URL: ${{ vars.API_URL }}
+          VITE_API_URL: ${{ env.API_URL }}
         run: vercel build --prod --token="${{ secrets.VERCEL_TOKEN }}"
 
       - name: Deploy
         id: deploy
+        if: steps.check.outputs.deploy == 'true'
         env:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
@@ -153,7 +150,7 @@ jobs:
 
       - name: Run smoke against production
         env:
-          BASE: ${{ vars.API_URL }}
+          BASE: ${{ env.API_URL }}
         run: node scripts/smoke.mjs
 
   tag:
