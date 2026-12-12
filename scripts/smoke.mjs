@@ -79,7 +79,13 @@ class Client {
         const message = this.messages[this.cursor++];
         if (predicate(message)) return message;
       }
-      if (Date.now() - started > timeout) fail(`timed out: ${label} (${this.name})`);
+      if (Date.now() - started > timeout) {
+        const types = [...new Set(this.messages.map((m) => m.t))].join(',') || 'none';
+        fail(
+          `timed out: ${label} (${this.name}) after ${timeout} ms; ` +
+            `${this.messages.length} messages [${types}]; socket state ${this.ws?.readyState}`,
+        );
+      }
       await sleep(40);
     }
   }
