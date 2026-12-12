@@ -110,7 +110,9 @@ the production aliases.
 
 ### Keep the server awake
 
-UptimeRobot (free plan) checks `https://entre-nos-api-4kno.onrender.com/api/health` every 5 minutes. This traffic stops the 15-minute sleep, so players do not wait a minute at the start. The same check also sends an email when the server is down. No card is needed.
+`.github/workflows/keep-awake.yml` is already in the repository. It sends a request to `/api/health` every 10 minutes, so the free server does not sleep. It needs no account and no secret. Run it by hand once from the **Actions** tab to start it.
+
+UptimeRobot (free plan) is the second choice. It also sends an email when the server is down. It checks `https://entre-nos-api-4kno.onrender.com/api/health` every 5 minutes. This traffic stops the 15-minute sleep, so players do not wait a minute at the start. The same check also sends an email when the server is down. No card is needed.
 
 1. Open <https://dashboard.uptimerobot.com/sign-up> and make a free account.
 2. Press **+ Add New Monitor**.
@@ -132,6 +134,8 @@ Notes:
 `.github/workflows/ci.yml` checks every push. `.github/workflows/deploy.yml` runs after `ci` passes on `main`: it deploys the API from its host hook, waits for `/api/health`, deploys the client to Vercel with `VITE_API_URL`, runs the smoke test against production, and tags the release.
 
 Secrets: `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `RENDER_DEPLOY_HOOK`. Variable: `API_URL`.
+
+**Vercel auto-deploy.** The Vercel project has no Git link, so a push does not make a new site deploy. Open the project in Vercel, then **Settings → Git → Connect Git Repository** and pick `MuhammedNavd/entre-nos` with root `apps/web`. After that, every push to `main` deploys the client. The other way is to set `VERCEL_TOKEN`, `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` as secrets so the deploy workflow ships the client.
 
 **Render auto-deploy.** `render.yaml` sets `branch: main` and `autoDeployTrigger: commit`, so every push to `main` rebuilds the server. If the service was made from a public repository URL, Render cannot watch the repo. Then add the
 Render deploy hook as the secret `RENDER_DEPLOY_HOOK` (Service → Settings → Deploy Hook). The deploy workflow then calls it after CI, and it also works with a service Render cannot watch.

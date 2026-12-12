@@ -1,0 +1,38 @@
+name: keep-awake
+
+# Render stops a free service after 15 minutes without a request, and the
+# first player then waits 30 to 60 seconds. This job sends a request every
+# 10 minutes so the server stays warm. It needs no account and no secret.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keep-awake
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    name: Wake the server
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ask for health
+        env:
+          API_URL: ${{ vars.API_URL || 'https://entre-nos-api-4kno.onrender.com' }}
+        run: |
+          BASE="${API_URL%/}"
+          for i in 1 2 3 4 5; do
+            code=$(curl -s -o /tmp/body -w '%{http_code}' --max-time 60 "$BASE/api/health" || true)
+            echo "Try $i: HTTP $code"
+            if [ "$code" = "200" ] && grep -q '"status":"ok"' /tmp/body; then
+              cat /tmp/body
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::warning::The server did not answer in time. It will wake on the next run."
