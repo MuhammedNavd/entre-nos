@@ -1,11 +1,18 @@
 import { COLORS, DARK_COLORS, GameMap, Snapshot, TASK_CATEGORY_COLORS } from './types';
 
+export interface KillFx {
+  x: number;
+  y: number;
+  start: number;
+}
+
 export interface RenderInput {
   canvas: HTMLCanvasElement;
   map: GameMap;
   snap: Snapshot;
   positions: Map<string, { x: number; y: number }>;
   time: number;
+  fx?: KillFx[];
 }
 
 const ROOM_TINT: Record<string, string> = {
@@ -67,7 +74,7 @@ function hash(text: string): number {
   return h;
 }
 
-export function drawGame({ canvas, map, snap, positions, time }: RenderInput): void {
+export function drawGame({ canvas, map, snap, positions, time, fx = [] }: RenderInput): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
@@ -115,12 +122,12 @@ export function drawGame({ canvas, map, snap, positions, time }: RenderInput): v
     ctx.shadowBlur = room ? 26 : 0;
     ctx.shadowOffsetY = room ? 8 : 0;
     roundRect(ctx, x, y, w, h, room ? 18 : 8);
-    ctx.fillStyle = room ? ROOM_TINT[area.id] ?? '#1b2433' : '#101722';
+    ctx.fillStyle = room ? ROOM_TINT[area.id] ?? '#1b2433' : '#1c2836';
     ctx.fill();
     ctx.restore();
 
     roundRect(ctx, x, y, w, h, room ? 18 : 8);
-    ctx.strokeStyle = room ? '#37506f' : '#22314a';
+    ctx.strokeStyle = room ? '#37506f' : '#32465f';
     ctx.lineWidth = room ? 2.5 : 1.5;
     ctx.stroke();
 
@@ -369,6 +376,41 @@ export function drawGame({ canvas, map, snap, positions, time }: RenderInput): v
     for (let y = 0; y < height; y += 4) ctx.fillRect(0, y, width, 1);
   }
 
+  // Kill impact: a short red burst where the body fell.
+  for (const hit of fx) {
+    const age = time - hit.start;
+    if (age < 0 || age > 1100) continue;
+    const t = age / 1100;
+    const x = sx(hit.x);
+    const y = sy(hit.y);
+    ctx.save();
+    ctx.globalAlpha = 1 - t;
+    const burst = ctx.createRadialGradient(x, y, 0, x, y, px * 2.4);
+    burst.addColorStop(0, `rgba(255,130,140,${0.45 * (1 - t)})`);
+    burst.addColorStop(1, 'rgba(255,60,70,0)');
+    ctx.fillStyle = burst;
+    ctx.beginPath();
+    ctx.arc(x, y, px * 2.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#ff5b63';
+    ctx.lineWidth = px * 0.14 * (1 - t) + 1;
+    ctx.beginPath();
+    ctx.arc(x, y, px * (0.5 + t * 2.7), 0, Math.PI * 2);
+    ctx.stroke();
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2 + t * 0.7;
+      const r0 = px * (0.28 + t * 0.9);
+      const r1 = px * (0.62 + t * 2.2);
+      ctx.strokeStyle = i % 2 ? '#ff8b90' : '#ff3f4a';
+      ctx.lineWidth = px * 0.1 * (1 - t) + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0);
+      ctx.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   // Soft vignette.
   const vignette = ctx.createRadialGradient(width / 2, height / 2, Math.min(width, height) * 0.35, width / 2, height / 2, Math.max(width, height) * 0.75);
   vignette.addColorStop(0, 'rgba(0,0,0,0)');
@@ -436,6 +478,94 @@ function drawPad(ctx: CanvasRenderingContext2D, x: number, y: number, px: number
   ctx.textBaseline = 'alphabetic';
 }
 
+/** A round cafeteria table: ring, seats and a small set of table items. */
+function roundTable(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, seed = 0) {
+  ctx.fillStyle = 'rgba(0,0,0,0.34)';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + r * 0.34, r * 1.06, r * 0.4, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2 + Math.PI / 2 + seed * 0.5;
+    ctx.fillStyle = '#2b3d55';
+    ctx.beginPath();
+    ctx.ellipse(cx + Math.cos(a) * r * 1.4, cy + Math.sin(a) * r * 1.4, r * 0.3, r * 0.24, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(150,188,232,0.26)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = '#4a6b90';
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(180,216,248,0.5)';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(8,16,26,0.55)';
+  ctx.lineWidth = Math.max(2, r * 0.14);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * r * 0.72, cy + Math.sin(a) * r * 0.72);
+    ctx.lineTo(cx + Math.cos(a) * r * 1.04, cy + Math.sin(a) * r * 1.04);
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = '#2a3f59';
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * 0.7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(185,220,255,0.22)';
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(255,255,255,0.06)';
+  ctx.beginPath();
+  ctx.ellipse(cx - r * 0.2, cy - r * 0.26, r * 0.44, r * 0.24, -0.4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // One item per table, so the four tables do not look the same.
+  const item = seed % 4;
+  if (item === 0) {
+    ctx.fillStyle = '#0d1a28';
+    roundRect(ctx, cx - r * 0.26, cy - r * 0.2, r * 0.5, r * 0.34, 3);
+    ctx.fill();
+    ctx.fillStyle = hexA('#7fb2ff', 0.55);
+    roundRect(ctx, cx - r * 0.21, cy - r * 0.15, r * 0.4, r * 0.24, 2);
+    ctx.fill();
+  } else if (item === 1) {
+    ctx.fillStyle = '#dfe9f6';
+    roundRect(ctx, cx - r * 0.3, cy - r * 0.16, r * 0.6, r * 0.32, 4);
+    ctx.fill();
+    ctx.fillStyle = '#c98f4a';
+    ctx.beginPath();
+    ctx.arc(cx - r * 0.14, cy, r * 0.09, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#8ec98a';
+    ctx.beginPath();
+    ctx.arc(cx + r * 0.12, cy - r * 0.04, r * 0.07, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (item === 2) {
+    ctx.fillStyle = '#dfe9f6';
+    ctx.beginPath();
+    ctx.arc(cx - r * 0.12, cy, r * 0.19, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#9fc4e8';
+    roundRect(ctx, cx + r * 0.12, cy - r * 0.2, r * 0.15, r * 0.24, 2);
+    ctx.fill();
+  } else {
+    ctx.fillStyle = '#b9cbe0';
+    roundRect(ctx, cx - r * 0.26, cy - r * 0.1, r * 0.3, r * 0.22, 2);
+    ctx.fill();
+    ctx.fillStyle = '#94a9c2';
+    roundRect(ctx, cx + r * 0.02, cy - r * 0.16, r * 0.26, r * 0.2, 2);
+    ctx.fill();
+  }
+}
+
 function drawProps(ctx: CanvasRenderingContext2D, id: string, x: number, y: number, w: number, h: number, px: number) {
   ctx.save();
   ctx.globalAlpha = 0.95;
@@ -444,7 +574,7 @@ function drawProps(ctx: CanvasRenderingContext2D, id: string, x: number, y: numb
   ctx.lineWidth = Math.max(1, px * 0.045);
   ctx.strokeStyle = ink;
 
-  const rr = (bx: number, by: number, bw: number, bh: number, fill: string, r = px * 0.14, stroke: string | null = ink) => {
+  const rr = (bx: number, by: number, bw: number, bh: number, fill: string | CanvasGradient, r = px * 0.14, stroke: string | null = ink) => {
     roundRect(ctx, bx, by, bw, bh, r);
     ctx.fillStyle = fill;
     ctx.fill();
@@ -477,47 +607,36 @@ function drawProps(ctx: CanvasRenderingContext2D, id: string, x: number, y: numb
     ctx.fillRect(bx + bw * 0.44, by + bh, bw * 0.14, px * 0.2);
   };
 
-  const table = (cx: number, cy: number, r: number, seats = 4) => {
-    ctx.fillStyle = 'rgba(0,0,0,0.32)';
-    ctx.beginPath();
-    ctx.ellipse(cx, cy + r * 0.55, r * 1.1, r * 0.42, 0, 0, Math.PI * 2);
-    ctx.fill();
-    for (let i = 0; i < seats; i++) {
-      const a = (i / seats) * Math.PI * 2 + Math.PI / 4;
-      ctx.fillStyle = '#293b50';
-      ctx.beginPath();
-      ctx.arc(cx + Math.cos(a) * r * 1.5, cy + Math.sin(a) * r * 1.5, r * 0.34, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = ink;
-      ctx.stroke();
-    }
-    ctx.fillStyle = '#213349';
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = hexA(accent, 0.45);
-    ctx.lineWidth = px * 0.09;
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.07)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r * 0.55, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.lineWidth = Math.max(1, px * 0.045);
-  };
-
   const crate = (bx: number, by: number, s: number, tint = '#2a3542') => {
-    rr(bx, by, s, s, tint, px * 0.06, 'rgba(170,200,235,0.22)');
-    ctx.strokeStyle = 'rgba(8,16,26,0.55)';
+    // Drop shadow first, so the box reads as 3D.
+    ctx.fillStyle = 'rgba(0,0,0,0.38)';
+    roundRect(ctx, bx + s * 0.1, by + s * 0.16, s, s, px * 0.08);
+    ctx.fill();
+
+    const body = ctx.createLinearGradient(bx, by, bx + s * 0.4, by + s);
+    body.addColorStop(0, '#4a5766');
+    body.addColorStop(0.45, tint);
+    body.addColorStop(1, '#141d27');
+    rr(bx, by, s, s, body, px * 0.08, 'rgba(180,210,240,0.32)');
+
+    // Lid and straps.
+    ctx.fillStyle = 'rgba(255,255,255,0.1)';
+    roundRect(ctx, bx + s * 0.06, by + s * 0.06, s * 0.88, s * 0.16, px * 0.04);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(8,16,26,0.6)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(bx + s * 0.14, by + s * 0.52);
-    ctx.lineTo(bx + s * 0.86, by + s * 0.52);
-    ctx.moveTo(bx + s * 0.16, by + s * 0.12);
-    ctx.lineTo(bx + s * 0.16, by + s * 0.88);
+    ctx.moveTo(bx + s * 0.12, by + s * 0.66);
+    ctx.lineTo(bx + s * 0.88, by + s * 0.66);
+    ctx.moveTo(bx + s * 0.18, by + s * 0.22);
+    ctx.lineTo(bx + s * 0.18, by + s * 0.92);
     ctx.stroke();
-    ctx.fillStyle = hexA(accent, 0.55);
-    ctx.fillRect(bx + s * 0.62, by + s * 0.14, s * 0.16, s * 0.16);
+    // Stencil mark.
+    ctx.fillStyle = hexA(accent, 0.6);
+    roundRect(ctx, bx + s * 0.62, by + s * 0.3, s * 0.18, s * 0.12, 1);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    ctx.fillRect(bx + s * 0.1, by + s * 0.72, s * 0.62, Math.max(1, s * 0.03));
     ctx.lineWidth = Math.max(1, px * 0.045);
   };
 
@@ -569,78 +688,176 @@ function drawProps(ctx: CanvasRenderingContext2D, id: string, x: number, y: numb
   };
 
   if (id === 'cafeteria') {
-    glow(x + w * 0.5, y + h * 0.42, px * 4.4, '#ffd447', 0.07);
-    rr(x + w * 0.06, y + px * 1.02, w * 0.88, px * 0.62, '#1a2b3d', px * 0.22);
-    for (let i = 0; i < 4; i++) {
-      ctx.fillStyle = 'rgba(255,212,71,0.34)';
+    glow(x + w * 0.5, y + h * 0.45, px * 5.4, '#ffd447', 0.06);
+    // Banner over the top wall.
+    rr(x + w * 0.28, y + px * 0.62, w * 0.44, px * 0.34, '#1b2c3d', px * 0.08);
+    ctx.fillStyle = hexA('#ffd447', 0.42);
+    ctx.fillRect(x + w * 0.3, y + px * 0.7, w * 0.4, px * 0.06);
+    ctx.fillStyle = hexA('#ffd447', 0.22);
+    for (let i = 0; i < 5; i++) {
       ctx.beginPath();
-      ctx.arc(x + w * (0.16 + i * 0.225), y + px * 1.33, px * 0.1, 0, Math.PI * 2);
+      ctx.arc(x + w * (0.34 + i * 0.08), y + px * 0.79, px * 0.05, 0, Math.PI * 2);
       ctx.fill();
     }
-    table(x + w * 0.22, y + h * 0.4, px * 0.72);
-    table(x + w * 0.78, y + h * 0.4, px * 0.72);
-    table(x + w * 0.22, y + h * 0.74, px * 0.72);
-    table(x + w * 0.78, y + h * 0.74, px * 0.72);
-    for (const [cx, cy] of [[0.08, 0.86], [0.92, 0.86]]) {
-      const bx = x + w * cx;
-      const by = y + h * cy;
-      rr(bx - px * 0.3, by, px * 0.6, px * 0.45, '#1b2f3d', px * 0.1);
-      ctx.fillStyle = 'rgba(94,224,160,0.45)';
-      for (let i = 0; i < 3; i++) {
-        ctx.beginPath();
-        ctx.ellipse(bx + (i - 1) * px * 0.18, by - px * 0.25, px * 0.12, px * 0.3, (i - 1) * 0.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-  } else if (id === 'medbay') {
-    glow(x + w * 0.62, y + h * 0.5, px * 3.2, '#5ee0a0', 0.1);
-    for (let i = 0; i < 3; i++) {
-      const by = y + px * 1.35 + i * px * 1.15;
-      rr(x + px * 0.55, by, w * 0.34, px * 0.78, '#173242', px * 0.16);
-      rr(x + px * 0.62, by + px * 0.08, w * 0.1, px * 0.26, '#2d4d5e', px * 0.1);
-      ctx.fillStyle = 'rgba(94,224,160,0.22)';
-      ctx.fillRect(x + px * 0.9, by + px * 0.12, w * 0.24, px * 0.08);
-    }
-    const cx = x + w * 0.72;
-    const cy = y + h * 0.55;
-    for (let i = 0; i < 3; i++) {
-      ctx.strokeStyle = hexA('#5ee0a0', 0.16 + i * 0.1);
-      ctx.lineWidth = px * 0.1;
-      ctx.beginPath();
-      ctx.arc(cx, cy, px * (0.55 + i * 0.35), 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    ctx.fillStyle = 'rgba(94,224,160,0.12)';
+
+    // Raised table under the emergency button.
+    const ex = x + w * 0.5;
+    const ey = y + h * 0.55;
     ctx.beginPath();
-    ctx.arc(cx, cy, px * 0.5, 0, Math.PI * 2);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+      const px1 = ex + Math.cos(a) * px * 1.5;
+      const py1 = ey + Math.sin(a) * px * 1.05;
+      i === 0 ? ctx.moveTo(px1, py1) : ctx.lineTo(px1, py1);
+    }
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(20,32,46,0.85)';
     ctx.fill();
-    ctx.lineWidth = Math.max(1, px * 0.045);
-    screen(x + w * 0.58, y + px * 0.95, w * 0.3, px * 0.5, '#5ee0a0');
-    rr(x + w * 0.9, y + px * 1.1, px * 0.35, px * 0.9, '#173242');
-  } else if (id === 'navigation') {
-    glow(x + w * 0.55, y + h * 0.58, px * 3.2, '#7fb2ff', 0.1);
-    const cx = x + w * 0.55;
-    const cy = y + h * 0.58;
-    ctx.fillStyle = 'rgba(127,178,255,0.14)';
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, px * 1.25, px * 0.85, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = hexA('#7fb2ff', 0.45);
+    ctx.strokeStyle = hexA('#ffd447', 0.32);
     ctx.lineWidth = px * 0.07;
     ctx.stroke();
-    for (let i = 0; i < 3; i++) {
-      ctx.strokeStyle = hexA('#7fb2ff', 0.25 - i * 0.05);
+    ctx.fillStyle = hexA('#ffd447', 0.12);
+    ctx.beginPath();
+    ctx.arc(ex, ey, px * 0.95, 0, Math.PI * 2);
+    ctx.fill();
+
+    // One round table in each corner, as on the ship plan.
+    const spots: [number, number][] = [
+      [0.26, 0.3],
+      [0.74, 0.3],
+      [0.26, 0.78],
+      [0.74, 0.78],
+    ];
+    spots.forEach(([fx, fy], i) => roundTable(ctx, x + w * fx, y + h * fy, px * 0.95, i));
+
+    // Snack counter on the bottom wall.
+    rr(x + w * 0.36, y + h - px * 0.7, w * 0.28, px * 0.48, '#16283a', px * 0.1);
+    for (let i = 0; i < 4; i++) {
+      ctx.fillStyle = hexA('#ffd447', 0.3);
       ctx.beginPath();
-      ctx.ellipse(cx, cy, px * (1.7 + i * 0.45), px * (0.4 + i * 0.2), -0.3 + i * 0.3, 0, Math.PI * 2);
+      ctx.arc(x + w * (0.4 + i * 0.066), y + h - px * 0.48, px * 0.07, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (id === 'medbay') {
+    glow(x + w * 0.62, y + h * 0.5, px * 3.6, '#5ee0a0', 0.09);
+    // Three beds against the left wall, each with a pillow and a blanket.
+    for (let i = 0; i < 3; i++) {
+      const by = y + px * 1.5 + i * px * 1.95;
+      rr(x + px * 0.45, by, px * 1.5, px * 1.75, '#1d3442', px * 0.2);
+      ctx.strokeStyle = 'rgba(160,210,235,0.3)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      rr(x + px * 0.55, by + px * 0.12, px * 1.3, px * 0.56, '#dbe7f4', px * 0.18);
+      rr(x + px * 0.55, by + px * 0.72, px * 1.3, px * 0.92, '#2f6f8c', px * 0.14);
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      ctx.fillRect(x + px * 0.6, by + px * 0.86, px * 1.2, px * 0.06);
+      rr(x + px * 0.45, by + px * 1.72, px * 0.16, px * 0.09, '#0d1d27', px * 0.04);
+    }
+    // Wall screens and a sink on the right.
+    screen(x + w - px * 1.4, y + px * 1.15, px * 0.95, px * 0.62, '#5ee0a0');
+    screen(x + w - px * 1.4, y + px * 1.95, px * 0.95, px * 0.62, '#5ee0a0');
+    rr(x + w - px * 1.55, y + px * 2.8, px * 1.2, px * 0.42, '#1c3038', px * 0.1);
+    ctx.fillStyle = 'rgba(160,210,235,0.38)';
+    ctx.fillRect(x + w - px * 1.45, y + px * 2.88, px * 0.7, px * 0.06);
+    // Scanner pad with three rings.
+    const cx = x + w * 0.6;
+    const cy = y + h * 0.7;
+    glow(cx, cy, px * 2.6, '#5ee0a0', 0.12);
+    ctx.fillStyle = 'rgba(94,224,160,0.1)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, px * 1.7, 0, Math.PI * 2);
+    ctx.fill();
+    for (let i = 0; i < 3; i++) {
+      ctx.strokeStyle = hexA('#5ee0a0', 0.45 - i * 0.11);
+      ctx.lineWidth = px * 0.12;
+      ctx.beginPath();
+      ctx.arc(cx, cy, px * (0.75 + i * 0.44), 0, Math.PI * 2);
       ctx.stroke();
     }
-    ctx.fillStyle = '#bfe0ff';
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      ctx.fillStyle = hexA('#5ee0a0', 0.55);
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(a) * px * 1.62, cy + Math.sin(a) * px * 1.62, px * 0.11, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(191,255,226,0.4)';
     ctx.beginPath();
-    ctx.arc(cx, cy, px * 0.22, 0, Math.PI * 2);
+    ctx.arc(cx, cy, px * 0.36, 0, Math.PI * 2);
     ctx.fill();
-    screen(x + w * 0.08, y + px * 1.05, w * 0.26, px * 0.55, '#7fb2ff');
-    screen(x + w * 0.08, y + px * 1.75, w * 0.26, px * 0.55, '#7fb2ff');
-    rr(x + w * 0.55, y + h * 0.86, w * 0.34, px * 0.34, '#152a3d', px * 0.1);
+    ctx.lineWidth = Math.max(1, px * 0.045);
+  } else if (id === 'navigation') {
+    glow(x + w * 0.5, y + h * 0.55, px * 4.6, '#7fb2ff', 0.1);
+
+    // Star chart table on the left wall.
+    const tx = x + w * 0.26;
+    const ty = y + h * 0.29;
+    ctx.fillStyle = 'rgba(0,0,0,0.32)';
+    ctx.beginPath();
+    ctx.ellipse(tx, ty + px * 0.3, px * 1.6, px * 0.56, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#16283c';
+    ctx.beginPath();
+    ctx.ellipse(tx, ty, px * 1.6, px * 0.98, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = hexA('#7fb2ff', 0.42);
+    ctx.lineWidth = px * 0.08;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(191,224,255,0.16)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(tx, ty, px * 1.1, px * 0.66, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    for (let i = 0; i < 10; i++) {
+      const a = i * 1.7;
+      ctx.fillStyle = 'rgba(191,224,255,0.8)';
+      ctx.beginPath();
+      ctx.arc(tx + Math.cos(a) * px * 0.9, ty + Math.sin(a) * px * 0.5, Math.max(1, px * 0.06), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Helm console with three screens at the front.
+    const hx = x + w * 0.7;
+    const hy = y + h * 0.31;
+    rr(hx - px * 1.75, hy, px * 3.5, px * 0.95, '#1e3044', px * 0.26);
+    screen(hx - px * 1.55, hy + px * 0.12, px * 0.9, px * 0.68, '#7fb2ff');
+    screen(hx - px * 0.45, hy + px * 0.12, px * 0.9, px * 0.68, '#7fb2ff');
+    screen(hx + px * 0.65, hy + px * 0.12, px * 0.9, px * 0.68, '#7fb2ff');
+
+    // Captain chair, seen from above.
+    const cx = x + w * 0.6;
+    const cy = y + h * 0.66;
+    ctx.fillStyle = 'rgba(0,0,0,0.38)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + px * 0.78, px * 0.95, px * 0.36, 0, 0, Math.PI * 2);
+    ctx.fill();
+    rr(cx - px * 0.62, cy - px * 0.85, px * 1.24, px * 1.3, '#22384f', px * 0.34);
+    ctx.strokeStyle = hexA('#7fb2ff', 0.42);
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#2d4a63';
+    ctx.beginPath();
+    ctx.arc(cx, cy - px * 0.1, px * 0.44, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(191,224,255,0.24)';
+    ctx.stroke();
+    rr(cx - px * 0.42, cy + px * 0.38, px * 0.84, px * 0.4, '#1a2f44', px * 0.14);
+    // Arm rests and the red call button.
+    rr(cx - px * 0.86, cy - px * 0.1, px * 0.2, px * 0.62, '#1d3348', px * 0.08);
+    rr(cx + px * 0.66, cy - px * 0.1, px * 0.2, px * 0.62, '#1d3348', px * 0.08);
+    ctx.fillStyle = '#e5484d';
+    ctx.beginPath();
+    ctx.arc(cx + px * 0.76, cy + px * 0.12, px * 0.12, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Floor rug and a cable to the console.
+    ctx.fillStyle = 'rgba(127,178,255,0.09)';
+    roundRect(ctx, x + w * 0.34, y + h * 0.46, w * 0.58, h * 0.5, px * 0.5);
+    ctx.fill();
+    pipe(cx, cy + px * 0.9, hx - px * 0.5, hy + px * 1.05, px * 0.1, hexA('#7fb2ff', 0.22));
+
+    // Left wall screens, beside the star chart.
+    screen(x + px * 0.6, y + h - px * 2.3, px * 0.9, px * 0.62, '#7fb2ff');
     ctx.lineWidth = Math.max(1, px * 0.045);
   } else if (id === 'weapons') {
     glow(x + w * 0.5, y + h * 0.5, px * 3, '#ff8b6b', 0.09);
@@ -720,22 +937,54 @@ function drawProps(ctx: CanvasRenderingContext2D, id: string, x: number, y: numb
     ctx.arc(x + w * 0.5, y + px * 1.75, px * 0.32, 0, Math.PI * 2);
     ctx.fill();
   } else if (id === 'storage') {
-    glow(x + w * 0.5, y + h * 0.5, px * 3.2, '#ffb86b', 0.07);
-    for (let i = 0; i < 4; i++) rr(x + px * 0.55 + i * px * 0.85, y + px * 1.02, px * 0.7, px * 0.5, '#202a34', px * 0.1);
-    for (let i = 0; i < 3; i++) crate(x + px * 0.55, y + h - px * 2.35 + i * px * 0.8, px * 0.72);
-    crate(x + px * 1.32, y + h - px * 1.55, px * 0.72);
+    glow(x + w * 0.5, y + h * 0.5, px * 3.4, '#ffb86b', 0.06);
+    // Painted floor lanes.
+    ctx.save();
+    roundRect(ctx, x, y, w, h, 18);
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(255,196,70,0.09)';
+    ctx.lineWidth = px * 0.3;
+    ctx.beginPath();
+    ctx.moveTo(x + px * 0.6, y + h * 0.62);
+    ctx.lineTo(x + w - px * 0.6, y + h * 0.62);
+    ctx.moveTo(x + w * 0.5, y + px * 0.8);
+    ctx.lineTo(x + w * 0.5, y + h - px * 0.5);
+    ctx.stroke();
+    // Pallets, as thin plates on the floor.
+    ctx.fillStyle = 'rgba(20,28,36,0.28)';
+    roundRect(ctx, x + px * 0.55, y + h * 0.46, w * 0.42, h * 0.3, px * 0.12);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,196,70,0.18)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(20,28,36,0.22)';
+    roundRect(ctx, x + w * 0.58, y + px * 1.6, w * 0.36, h * 0.26, px * 0.12);
+    ctx.fill();
+    ctx.restore();
+    // Big crate stack in the middle, as in the reference room.
+    crate(x + w * 0.38, y + h * 0.38, px * 1.75, '#55616e');
+    crate(x + w * 0.38 + px * 0.55, y + h * 0.38 - px * 0.85, px * 1.3, '#4c5865');
+    crate(x + w * 0.17, y + h * 0.66, px * 1.3, '#515d6a');
+    crate(x + w * 0.66, y + h * 0.7, px * 1.35, '#4d5966');
+    crate(x + w * 0.56, y + h * 0.2, px * 1.05, '#4a5663');
+    // Shelves along the top wall.
+    for (let i = 0; i < 4; i++) rr(x + px * 0.6 + i * px * 0.85, y + px * 1.0, px * 0.7, px * 0.5, '#202a34', px * 0.1);
+    // Barrels by the right wall.
     for (let i = 0; i < 3; i++) {
-      const bx = x + w - px * 1.6 + (i % 2) * px * 0.82;
-      const by = y + h - px * 2.5 + Math.floor(i / 2) * px * 0.82;
-      crate(bx, by, px * 0.74, '#2d3948');
+      const bx = x + w - px * 0.95;
+      const by = y + px * 1.3 + i * px * 0.95;
+      ctx.fillStyle = '#2a3b4a';
+      ctx.beginPath();
+      ctx.ellipse(bx, by, px * 0.38, px * 0.3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,184,107,0.28)';
+      ctx.fillRect(bx - px * 0.38, by - px * 0.06, px * 0.76, px * 0.1);
     }
-    for (let i = 0; i < 2; i++) {
-      const bx = x + w * 0.42 + i * px * 0.75;
-      const by = y + px * 1.3;
-      rr(bx, by, px * 0.6, px * 0.95, '#2a2a2a', px * 0.2);
-      ctx.fillStyle = hexA('#ffb86b', 0.4);
-      ctx.fillRect(bx + px * 0.1, by + px * 0.15, px * 0.4, px * 0.08);
-    }
+    // Bin with a pink liner near the door.
+    rr(x + w * 0.47, y + h - px * 1.15, px * 0.55, px * 0.7, '#1c2b36', px * 0.1);
+    ctx.fillStyle = 'rgba(239,130,198,0.55)';
+    ctx.fillRect(x + w * 0.47 + px * 0.06, y + h - px * 1.12, px * 0.43, px * 0.12);
+    hazard(x + w - px * 1.5, y + h - px * 0.55, px * 1.1, px * 0.28);
   } else if (id === 'admin') {
     glow(x + w * 0.5, y + h * 0.5, px * 3.4, '#ffd447', 0.08);
     for (let i = 0; i < 3; i++) screen(x + w * 0.6 + i * px * 0.85, y + px * 0.95, px * 0.7, px * 0.48, '#ffd447');
@@ -755,28 +1004,71 @@ function drawProps(ctx: CanvasRenderingContext2D, id: string, x: number, y: numb
     ctx.fillStyle = hexA('#ffd447', 0.6);
     ctx.fillRect(x + w - px * 0.95, y + h * 0.56, px * 0.3, px * 0.06);
   } else if (id === 'electrical') {
-    glow(x + w * 0.55, y + h * 0.5, px * 3.2, '#ffcf5c', 0.07);
+    glow(x + w * 0.55, y + h * 0.5, px * 3.4, '#ffcf5c', 0.07);
+    // Breaker panels on the top wall.
     for (let i = 0; i < 3; i++) {
-      const bx = x + w - px * 1.1;
-      const by = y + px * 1.05 + i * px * 1.5;
-      rr(bx, by, px * 0.6, px * 1.2, '#232d2a', px * 0.1);
+      const bx = x + px * 0.6 + i * px * 1.85;
+      rr(bx, y + px * 0.8, px * 1.55, px * 1.2, '#2b3742', px * 0.12);
+      ctx.strokeStyle = 'rgba(180,205,230,0.3)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
       for (let s = 0; s < 4; s++) {
-        ctx.fillStyle = s % 2 ? 'rgba(255,207,92,0.35)' : 'rgba(120,170,220,0.25)';
-        ctx.fillRect(bx + px * 0.12, by + px * 0.2 + s * px * 0.22, px * 0.36, px * 0.08);
+        ctx.fillStyle = s % 2 ? 'rgba(255,207,92,0.42)' : 'rgba(120,170,220,0.3)';
+        ctx.fillRect(bx + px * 0.25, y + px * 1.05 + s * px * 0.2, px * 1.05, px * 0.09);
       }
-    }
-    for (let i = 0; i < 2; i++) {
-      const bx = x + px * 0.8 + i * px * 1.3;
-      ctx.strokeStyle = 'rgba(180,200,220,0.3)';
-      ctx.lineWidth = px * 0.09;
+      ctx.fillStyle = 'rgba(255,207,92,0.75)';
       ctx.beginPath();
-      ctx.arc(bx, y + h - px * 1.1, px * 0.42, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.arc(bx + px * 1.3, y + px * 1.05, px * 0.07, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    hazard(x + w - px * 2.6, y + px * 0.8, px * 1.1, px * 0.42);
+    // Transformer box against the right wall.
+    rr(x + w - px * 1.5, y + h * 0.42, px * 1.15, px * 1.5, '#28323a', px * 0.12);
+    ctx.strokeStyle = 'rgba(180,205,230,0.24)';
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,207,92,0.5)';
+    ctx.fillRect(x + w - px * 1.35, y + h * 0.48, px * 0.85, px * 0.08);
+    ctx.fillRect(x + w - px * 1.35, y + h * 0.56, px * 0.55, px * 0.08);
+
+    // Cable runs on the floor, like the reference room.
+    const wires: [string, number[]][] = [
+      ['#a8402f', [x + px * 0.8, y + px * 2.2, x + w * 0.45, y + px * 3.4, x + w * 0.3, y + h - px * 1.4]],
+      ['#c9a227', [x + px * 0.5, y + px * 3.0, x + w * 0.6, y + h * 0.72, x + w - px * 0.7, y + h - px * 0.8]],
+      ['#3f6f9e', [x + w * 0.7, y + px * 2.0, x + w * 0.5, y + h * 0.6, x + w * 0.9, y + h - px * 1.1]],
+      ['#1d232b', [x + px * 1.4, y + px * 1.9, x + w * 0.52, y + px * 2.6, x + w * 0.72, y + h - px * 1.6]],
+    ];
+    for (const [color, p] of wires) {
+      ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+      ctx.lineWidth = px * 0.16;
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.arc(bx, y + h - px * 1.1, px * 0.25, 0, Math.PI * 2);
+      ctx.moveTo(p[0], p[1]);
+      ctx.quadraticCurveTo(p[2], p[3], p[4], p[5]);
+      ctx.stroke();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = px * 0.1;
+      ctx.beginPath();
+      ctx.moveTo(p[0], p[1]);
+      ctx.quadraticCurveTo(p[2], p[3], p[4], p[5]);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+      ctx.lineWidth = 1.2;
       ctx.stroke();
     }
-    hazard(x + px * 0.55, y + px * 0.75, w * 0.3, px * 0.24);
+    ctx.lineCap = 'butt';
+
+    // Floor drain and a toolbox.
+    ctx.strokeStyle = 'rgba(160,190,215,0.25)';
+    ctx.lineWidth = 1.4;
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath();
+      ctx.moveTo(x + px * 2.1, y + h - px * 1.5 + i * px * 0.16);
+      ctx.lineTo(x + px * 3.1, y + h - px * 1.5 + i * px * 0.16);
+      ctx.stroke();
+    }
+    rr(x + w * 0.62, y + h - px * 1.6, px * 0.85, px * 0.45, '#8a3b2a', px * 0.08);
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.fillRect(x + w * 0.7, y + h - px * 1.5, px * 0.24, px * 0.06);
     ctx.lineWidth = Math.max(1, px * 0.045);
   } else if (id === 'security') {
     glow(x + w * 0.5, y + h * 0.5, px * 3, '#9fb4ff', 0.08);

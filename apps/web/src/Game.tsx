@@ -42,6 +42,9 @@ export function Game({ net, map, snap, onLeave, onManual }: Props) {
   const [eject, setEject] = useState<Snapshot['lastEject']>(null);
   const [toast, setToast] = useState('');
   const [muted, setMutedState] = useState(isMuted());
+  const [shake, setShake] = useState(false);
+  const killFx = useRef<{ x: number; y: number; start: number }[]>([]);
+  const knownBodies = useRef<Set<string>>(new Set());
 
   const keys = useRef(new Set<string>());
   const touch = useRef({ x: 0, y: 0 });
@@ -198,7 +201,8 @@ export function Game({ net, map, snap, onLeave, onManual }: Props) {
           cur.y += (p.y - cur.y) * 0.28;
         }
       }
-      drawGame({ canvas, map, snap: s, positions: positions.current, time });
+      killFx.current = killFx.current.filter((f) => time - f.start < 1200);
+      drawGame({ canvas, map, snap: s, positions: positions.current, time, fx: killFx.current });
       raf = requestAnimationFrame(loop);
     };
 
@@ -230,6 +234,25 @@ export function Game({ net, map, snap, onLeave, onManual }: Props) {
     say(`${snap.sabotage.name}${snap.sabotage.critical ? ' — critical!' : ''}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [snap.sabotage?.type]);
+
+  // A new body means a kill just happened. Shake the screen and draw the burst.
+  useEffect(() => {
+    const known = knownBodies.current;
+    const fresh = snap.bodies.filter((b) => !known.has(b.id));
+    knownBodies.current = new Set(snap.bodies.map((b) => b.id));
+    if (fresh.length === 0) return;
+    const s = snapRef.current;
+    const self = s.players.find((p) => p.id === s.you.id);
+    const now = performance.now();
+    killFx.current = [
+      ...killFx.current.filter((f) => now - f.start < 1200),
+      ...fresh.map((b) => ({ x: b.x, y: b.y, start: now })),
+    ];
+    if (self && fresh.some((b) => Math.hypot(b.x - self.x, b.y - self.y) < 16)) {
+      setShake(true);
+      window.setTimeout(() => setShake(false), 520);
+    }
+  }, [snap.bodies]);
 
   useEffect(() => {
     if (!ejectName) return;
@@ -263,7 +286,7 @@ export function Game({ net, map, snap, onLeave, onManual }: Props) {
 
   return (
     <div
-      className="game"
+      className={`game ${shake ? 'shake' : ''}`}
       data-x={me ? me.x.toFixed(2) : ''}
       data-y={me ? me.y.toFixed(2) : ''}
       data-near={nearTask?.id ?? nearFix?.id ?? ''}
@@ -424,6 +447,18 @@ export function Game({ net, map, snap, onLeave, onManual }: Props) {
           <div className="button-hint">Press the SOS button to call a meeting. {Math.ceil(snap.emergency.cooldown)}s cooldown.</div>
         )}
 
+        {!snap.you.dead && snap.phase === 'play' && (nearFix || nearTask || nearBody) && (
+          <div className="near-prompt">
+            {nearFix ? (
+              <><kbd>E</kbd><span>{nearFix.label}</span></>
+            ) : nearTask ? (
+              <><kbd>E</kbd><span>{nearTask.name}</span><small>{nearTask.room}</small></>
+            ) : (
+              <><kbd>R</kbd><span>Report body</span></>
+            )}
+          </div>
+        )}
+
         <div className="corner-tools">
           <button className="ghost icon-btn round map-btn" onClick={() => setShowMap(true)} aria-label="Open map">
             <Icon name="map" size={20} />
@@ -485,23 +520,48 @@ export function Game({ net, map, snap, onLeave, onManual }: Props) {
 
       {showMap && (
         <div className="map-overlay" role="dialog" aria-modal="true" aria-label="Ship map">
-          <header>
-            <div><span className="eyebrow">Ship map</span><h2>{map.name}</h2></div>
-            <button className="ghost icon-btn" onClick={() => setShowMap(false)}><Icon name="close" /> Close</button>
+          <header className="map-head">
+            <div className="map-head-title">
+              <span className="eyebrow">Ship map</span>
+              <h2>{map.name}</h2>
+            </div>
+            <div className="map-progress">
+              <div className="map-progress-copy">
+                <b>{tasksDone}/{snap.you.tasks.length}</b>
+                <span>your tasks done</span>
+              </div>
+              <div className="map-progress-bar">
+                <i style={{ width: `${snap.you.tasks.length ? (tasksDone / snap.you.tasks.length) * 100 : 0}%` }} />
+              </div>
+            </div>
+            <button className="ghost icon-btn" onClick={() => setShowMap(false)} aria-label="Close map">
+              <Icon name="close" size={18} /> <span>Close</span>
+            </button>
           </header>
-          <MapSvg
-            map={map}
-            tasks={snap.you.tasks}
-            you={me}
-            sabotage={snap.sabotage}
-            vents={snap.you.role === 'impostor'}
-          />
-          <div className="map-legend">
-            <span><i className="lg-task" /> Your task</span>
-            <span><i className="lg-self" /> You</span>
-            <span><i className="lg-sos" /> Emergency button</span>
-            {snap.sabotage && <span><i className="lg-fix" /> Fix here</span>}
-            {snap.you.role === 'impostor' && <span><i className="lg-vent" /> Vent</span>}
+          <div className="map-body">
+            <div className="map-stage">
+              <MapSvg
+                map={map}
+                tasks={snap.you.tasks}
+                you={me}
+                sabotage={snap.sabotage}
+                vents={snap.you.role === 'impostor'}
+              />
+            </div>
+            <aside className="map-key" aria-label="Map legend">
+              <span className="map-key-title">Legend</span>
+              <span className="map-key-row"><i className="lg-task" /> Your tasks</span>
+              <span className="map-key-row"><i className="lg-self" /> You</span>
+              <span className="map-key-row"><i className="lg-sos" /> Emergency button</span>
+              {snap.sabotage && <span className="map-key-row"><i className="lg-fix" /> Fix here</span>}
+              {snap.you.role === 'impostor' && (
+                <>
+                  <span className="map-key-row"><i className="lg-vent" /> Vents</span>
+                  <span className="map-key-row"><i className="lg-link" /> Vent connection</span>
+                </>
+              )}
+              <span className="map-key-note">Press <kbd>M</kbd> to close the map.</span>
+            </aside>
           </div>
         </div>
       )}

@@ -4,7 +4,7 @@ A complete browser social-deduction game for 4–15 players. Crewmates finish ta
 
 The name means “between us” in Portuguese. This is a standalone codebase with its own git history. It uses no other project in this workspace.
 
-© 2026 Naveeduuu. Powered by Naveeduuu.
+© 2026 Naveeduuu. Powered by MDN.
 
 ## What is in v1.0
 
@@ -89,6 +89,18 @@ The test creates a room, joins four players, starts a match, and checks roles, t
 cd services/EntreNos.Api && dotnet build -c Release -warnaserror
 cd apps/web && bun run build
 ```
+
+## Intro video
+
+`marketing/intro.html` is a 20-second vertical intro (1080 × 1920) with the ship, the crew, one liar, a kill and the end card. Record it again with:
+
+```bash
+node scripts/record-intro.mjs
+```
+
+This writes `marketing/entre-nos-intro.webm` with headless Chrome. Set `CHROME` if Chrome is not at the default Windows path. Open `marketing/intro.html?t=9` to freeze one frame for a still.
+
+The intro has an audio track: a browser-made score of ambience, a pulse, a heartbeat, the kill stab, the title hit and the end-card chord, all built with the Web Audio API in `intro.html`. The recorder prints the audio track count, the loudest sample and whether the Opus header is in the file. No music file and no ffmpeg are needed.
 
 ## Deploy
 
