@@ -131,7 +131,7 @@ Notes:
 - The client still retries a slow start. A ping is not a guarantee; a deploy or a Render restart can still take a minute.
 - If you change the server URL, change the monitor URL too.
 
-`.github/workflows/ci.yml` checks every push. `.github/workflows/deploy.yml` runs after `ci` passes on `main`: it deploys the API from its host hook, waits for `/api/health`, deploys the client to Vercel with `VITE_API_URL`, runs the smoke test against production, and tags the release.
+`.github/workflows/ci.yml` checks every push. `.github/workflows/deploy.yml` runs after `ci` passes on `main`: it deploys the API from its host hook, waits for `/api/health`, deploys the client to Vercel with `VITE_API_URL`, checks that production answers `/api/health`, `/api/map` and a new room, and tags the release. The full four-player match runs in `ci`, not on production: a deploy restarts the free server and that ends the sockets.
 
 Secrets: `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `RENDER_DEPLOY_HOOK`. Variable: `API_URL`.
 

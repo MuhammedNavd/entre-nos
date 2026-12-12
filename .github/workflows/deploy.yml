@@ -136,22 +136,30 @@ jobs:
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "Deployed $url"
 
+  # A full match cannot run here: this job starts while Render still
+  # restarts the service, and the restart ends the sockets. The ci workflow
+  # runs the four-player match. This job proves the build answers.
   verify:
-    name: Production smoke
+    name: Production check
     needs: web
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22.x
-
-      - name: Run smoke against production
+      - name: Read health and map
         env:
           BASE: ${{ env.API_URL }}
-        run: node scripts/smoke.mjs
+        run: |
+          health=$(curl -fsS --retry 5 --retry-delay 5 --max-time 30 "$BASE/api/health")
+          echo "$health"
+          echo "$health" | grep -q '"status":"ok"' || { echo "::error::/api/health is not ok"; exit 1; }
+
+          map=$(curl -fsS --retry 5 --retry-delay 5 --max-time 30 "$BASE/api/map")
+          echo "$map" | grep -q '"areas"' || { echo "::error::/api/map has no areas"; exit 1; }
+          echo "$map" | grep -q '"sabotages"' || { echo "::error::/api/map has no sabotages"; exit 1; }
+
+          code=$(curl -fsS --retry 5 --retry-delay 5 --max-time 30 -X POST "$BASE/api/rooms" | sed -E 's/.*"code":"([A-Z0-9]+)".*/\1/')
+          echo "room $code"
+          [ ${#code} -eq 6 ] || { echo "::error::a room code was not made"; exit 1; }
 
   tag:
     name: Tag release
