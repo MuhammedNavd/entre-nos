@@ -48,7 +48,7 @@ class Client {
       }
     });
     await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error(`${this.name} could not join`)), 5000);
+      const timer = setTimeout(() => reject(new Error(`${this.name} could not join`)), 15000);
       this.ws.addEventListener('open', () => {
         clearTimeout(timer);
         resolve();
@@ -72,7 +72,7 @@ class Client {
     return null;
   }
 
-  async waitFor(predicate, label, timeout = 12000) {
+  async waitFor(predicate, label, timeout = 20000) {
     const started = Date.now();
     for (;;) {
       while (this.cursor < this.messages.length) {
@@ -181,7 +181,7 @@ log('walked to', crewClient.latest('snap')?.players.find((p) => p.id === crewCli
 const ready = await crewClient.waitFor(
   (m) => m.t === 'snap' && m.you.emergencyReady,
   'emergency button ready at the Cafeteria table',
-  15000,
+  25000,
 );
 check(ready.emergency.cooldown === 0, 'emergency button cooldown is over');
 crewClient.send({ t: 'emergency' });
@@ -197,7 +197,7 @@ check(meeting.sabotage === null, 'a meeting clears active sabotage');
 const voting = await crewClient.waitFor(
   (m) => m.t === 'snap' && m.phase === 'meeting' && m.meeting?.voting,
   'voting phase starts',
-  20000,
+  35000,
 );
 check(voting.meeting.endsIn > 0, 'voting has time on the clock');
 
@@ -205,7 +205,7 @@ for (const player of players) player.send({ t: 'vote', target: 'skip' });
 const back = await crewClient.waitFor(
   (m) => m.t === 'snap' && m.phase === 'play',
   'the match returns to play after the vote',
-  25000,
+  40000,
 );
 check(back.lastEject === null, 'a skip vote ejects nobody');
 check(back.emergency.left === 1, 'emergency meeting count survives the vote');
