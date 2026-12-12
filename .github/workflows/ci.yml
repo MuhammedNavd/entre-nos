@@ -189,7 +189,16 @@ jobs:
           exit 1
 
       - name: Run smoke test
-        run: node scripts/smoke.mjs
+        run: |
+          set -o pipefail
+          node scripts/smoke.mjs 2>&1 | tee /tmp/smoke.log
+
+      # Make the reason visible in the checks list without a log download.
+      - name: Report smoke failure
+        if: failure()
+        run: |
+          line=$(grep -m1 '^FAIL' /tmp/smoke.log || echo 'no FAIL line in the smoke log')
+          echo "::error::smoke: $line"
 
       - name: Show API log on failure
         if: failure()
