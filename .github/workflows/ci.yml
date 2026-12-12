@@ -199,7 +199,7 @@ jobs:
         run: |
           line=$(grep -m1 '^FAIL' /tmp/smoke.log || echo 'no FAIL line in the smoke log')
           echo "::error::smoke: $line"
-          tail -15 /tmp/api.log | while IFS= read -r logline; do echo "::error::api: $logline"; done
+          grep -nE "fail:|Exception|error" /tmp/api.log | head -20 | while IFS= read -r logline; do echo "::error::api: $logline"; done
 
       - name: Show API log on failure
         if: failure()
