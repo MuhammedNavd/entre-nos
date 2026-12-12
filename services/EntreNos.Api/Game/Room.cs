@@ -46,6 +46,10 @@ public sealed class Room
     private int _barTotal;
     private string[] _commonTasks = Array.Empty<string>();
 
+    // The 20 Hz loop and the socket threads touch the same lists. One lock
+    // keeps a room consistent: every read and write of room state takes it.
+    private readonly object _sync = new();
+
     public Room(string code, MapData map)
     {
         Code = code;
@@ -61,7 +65,10 @@ public sealed class Room
     public bool FillBots { get; set; }
     public string? Winner { get; private set; }
     public string Reason { get; private set; } = "";
-    public int LiveConnectionCount => _players.Count(p => !p.IsBot && p.Net is { Connected: true });
+    public int LiveConnectionCount
+    {
+        get { lock (_sync) return _players.Count(p => !p.IsBot && p.Net is { Connected: true }); }
+    }
     public double IdleFor { get; private set; }
     public bool LightsOut => Phase == Phase.Play && _sabotage?.Def.Type == "lights";
     public bool CommsDown => Phase == Phase.Play && _sabotage?.Def.Type == "comms";
@@ -106,6 +113,11 @@ public sealed class Room
 
     private Player? Join(NetClient net, string name)
     {
+        lock (_sync) return JoinCore(net, name);
+    }
+
+    private Player? JoinCore(NetClient net, string name)
+    {
         if (Phase != Phase.Lobby || _players.Count >= MaxPlayers) return null;
 
         var color = Palette.FirstOrDefault(c => _players.All(p => p.Color != c)) ?? "white";
@@ -127,6 +139,11 @@ public sealed class Room
     }
 
     private void Leave(Player player)
+    {
+        lock (_sync) LeaveCore(player);
+    }
+
+    private void LeaveCore(Player player)
     {
         if (Phase is Phase.Play or Phase.Meeting && !player.IsBot)
         {
@@ -338,6 +355,11 @@ public sealed class Room
     }
 
     private void HandleMessage(Player p, string text)
+    {
+        lock (_sync) HandleMessageCore(p, text);
+    }
+
+    private void HandleMessageCore(Player p, string text)
     {
         using var doc = JsonDocument.Parse(text);
         var root = doc.RootElement;
@@ -719,6 +741,11 @@ public sealed class Room
     // ---------------------------------------------------------------- tick
 
     public void Step(float dt)
+    {
+        lock (_sync) StepCore(dt);
+    }
+
+    private void StepCore(float dt)
     {
         Age += dt;
         IdleFor = LiveConnectionCount == 0 ? IdleFor + dt : 0;
